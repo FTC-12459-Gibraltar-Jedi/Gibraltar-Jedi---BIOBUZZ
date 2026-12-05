@@ -10,27 +10,21 @@ import com.acmerobotics.dashboard.config.Config;
  *  Every auto that starts on the same spot shoots the same way, so tune a spot ONCE here.
  *  Live-editable in FTC Dashboard → "Auto Shots". Copy good values back into this file.
  *
- *   • TURRET_DEG   turret angle for the shot, relative to the robot (0 = forward, + = left)
- *   • PRESET_ROW   hood + RPM from a TeleOp dpad preset (ShooterConstants.PRESETS):
- *                  0 = DOWN   1 = LEFT   2 = UP   3 = RIGHT   (the preset's turret angle is ignored)
- *
- *  ⚠ FAR uses the tested Corner Shoot numbers and STRAIGHT is the dpad UP preset. CLOSE is a
- *    first guess worked out from the field drawing — test it and adjust.
+ *   • PRESET_ROW   which TeleOp dpad preset to shoot with (ShooterConstants.PRESETS) —
+ *                  turret angle + hood + RPM, exactly the same as pressing that dpad button:
+ *                  0 = DOWN (turret 0)   1 = LEFT (turret -43, RIGHT)   2 = UP (turret 0)   3 = RIGHT (turret +43, LEFT)
+ *  To change an auto's shot, tune the preset itself in ShooterConstants (TeleOp uses it too).
  */
 @Config("Auto Shots")
 public class AutoShots {
 
-    // FAR corner — start (8, 10) facing 0°. Turret turns LEFT. Tested in Corner Shoot.
-    public static double FAR_TURRET_DEG = 40;
+    // FAR corner — start (8, 10) facing 0°. Turret turns LEFT: dpad RIGHT preset.
     public static int FAR_PRESET_ROW = 3;
 
-    // CLOSE corner — start (8, 133.5) facing 0°. Turret turns RIGHT.
-    // ⚠ GUESS: about 65° right (~92" from the hive's audience-side cell) with the UP preset.
-    public static double CLOSE_TURRET_DEG = -65;
-    public static int CLOSE_PRESET_ROW = 2;
+    // CLOSE corner — start (8, 133.5) facing 0°. Turret turns RIGHT: dpad LEFT preset.
+    public static int CLOSE_PRESET_ROW = 1;
 
-    // STRAIGHT — start (57.5, 8) facing 90° (up the field). Turret straight forward, dpad UP preset.
-    public static double STRAIGHT_TURRET_DEG = 0;
+    // STRAIGHT — start (57.5, 8) facing 90° (up the field). Turret forward: dpad UP preset.
     public static int STRAIGHT_PRESET_ROW = 2;
 
     // shooting (all autos):
