@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.autos;
+package org.firstinspires.ftc.teamcode.autos.test;
 
 import static com.pedropathing.api.Paths.line;
 import static com.pedropathing.ivy.Scheduler.schedule;
@@ -16,6 +16,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.Ramp;
 
 import java.util.Locale;
 
@@ -36,7 +37,7 @@ import java.util.Locale;
  *  BEFORE INIT: place the robot exactly on START_POSE (7.88, 133.14), facing 0°.
  *  Nothing is handed to TeleOp — this is only a test.
  */
-@Autonomous(name = "Drive Test", group = "Test")
+@Autonomous(name = "Test - Drive Test (paths only)", group = "Test")
 public class DriveTest extends OpMode {
 
     //==[POSES — FROM THE PEDRO VISUALIZER]=========================================================
@@ -87,6 +88,7 @@ public class DriveTest extends OpMode {
     public void init() {
         Scheduler.reset();   // the scheduler is static: clear anything left over from the last OpMode
         follower = Constants.create(hardwareMap);
+        new Ramp(hardwareMap);   // holds the flower ramp UP
     }
 
     @Override

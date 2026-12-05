@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.FieldConstants;
 import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Ramp;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
@@ -63,7 +64,7 @@ public abstract class ShootParkAuto extends OpMode {
 
     //==[PATH LEGS — copied from the visualizer .json (RED side)]==================================
 
-    protected static final class Leg {
+    public static final class Leg {
         final double x, y;            // where this leg ENDS (red side)
         final String heading;         // "linear", "tangent", "reverse", "constant"
         final double startDeg, endDeg;
@@ -235,6 +236,7 @@ public abstract class ShootParkAuto extends OpMode {
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
+        new Ramp(hardwareMap);   // holds the flower ramp UP for the whole auto (servos stay powered)
 
         // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
         shooter.zeroTurret();

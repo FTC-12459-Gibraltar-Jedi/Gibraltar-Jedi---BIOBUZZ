@@ -14,6 +14,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
+import org.firstinspires.ftc.teamcode.subsystems.Ramp;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
 import java.util.Locale;
 
@@ -100,6 +102,11 @@ public abstract class LeaveAndParkBase extends OpMode {
         Scheduler.reset();   // the scheduler is static: clear anything left over from the last OpMode
         follower = Constants.create(hardwareMap);
         allianceLight = new AllianceLight(hardwareMap);
+        new Ramp(hardwareMap);       // holds the flower ramp UP for the whole auto
+        new Transfer(hardwareMap);   // keeps the ball stop closed
+
+        // tell TeleOp our alliance right away — even if this auto is stopped before it starts
+        OpModeStorage.blueAlliance = blueAlliance;
     }
 
     @Override

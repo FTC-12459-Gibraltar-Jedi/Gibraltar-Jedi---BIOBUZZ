@@ -1,7 +1,9 @@
-package org.firstinspires.ftc.teamcode.autos;
+package org.firstinspires.ftc.teamcode.autos.red;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
+import org.firstinspires.ftc.teamcode.autos.AutoPaths;
+import org.firstinspires.ftc.teamcode.autos.ShootParkAuto;
 import org.firstinspires.ftc.teamcode.pedro.FieldConstants;
 
 // RED Close - Wait + Shoot + Park Left. Path: AutoPaths.CLOSE_PARK_LEFT (red side).

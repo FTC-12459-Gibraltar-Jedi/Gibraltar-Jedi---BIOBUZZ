@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.pedro;
+package org.firstinspires.ftc.teamcode.teleop;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.config.Config;
@@ -13,6 +13,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.Prism.GoBildaPrismDriver;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.FieldConstants;
+import org.firstinspires.ftc.teamcode.pedro.ShooterConstants;
 import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
 import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
@@ -32,7 +35,7 @@ import java.util.Locale;
  *  ─────────────────────
  *   X / B ............ Blue / Red alliance (already set if an auto ran)
  *   Turret ........... Point it FORWARD before INIT: its position at INIT becomes 0°
- *                      (skipped right after Jedi_Auto, which zeroes it itself)
+ *                      (skipped right after an auto, which zeroes it itself)
  *   Gamepad 2 LB+RB+Y  Erase saved presets → back to the values in ShooterConstants
  *
  *  GAMEPAD 1 — DRIVER
@@ -132,7 +135,7 @@ public class Jedi_Tele extends OpMode {
         shooter = new Shooter(hardwareMap);
         PresetStorage.loadOnce();   // presets saved with Y + dpad, if any
 
-        // turret: wherever it is at INIT becomes 0° (forward) — unless Jedi_Auto just ran, because
+        // turret: wherever it is at INIT becomes 0° (forward) — unless an auto just ran, because
         // auto already zeroed it facing forward and then aimed it somewhere else
         if (OpModeStorage.turretZeroedByAuto) {
             OpModeStorage.turretZeroedByAuto = false;

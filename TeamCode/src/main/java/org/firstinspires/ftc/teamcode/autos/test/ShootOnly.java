@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.autos;
+package org.firstinspires.ftc.teamcode.autos.test;
 
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Ramp;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 
@@ -38,7 +39,7 @@ import java.util.Locale;
  *  gamepad 1 dpad left/right if needed).
  */
 @Config("Shoot Only Auto")
-@Autonomous(name = "Shoot Only (turret right)")
+@Autonomous(name = "Test - Shoot Only (no driving, turret right)", group = "Test")
 public class ShootOnly extends OpMode {
 
     //==[SETTINGS — live-editable in FTC Dashboard]=================================================
@@ -103,6 +104,7 @@ public class ShootOnly extends OpMode {
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
+        new Ramp(hardwareMap);   // holds the flower ramp UP
 
         // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
         shooter.zeroTurret();
