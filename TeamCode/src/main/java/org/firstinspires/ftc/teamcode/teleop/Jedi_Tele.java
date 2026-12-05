@@ -99,7 +99,7 @@ public class Jedi_Tele extends OpMode {
     private BallSensor ballSensor;       // sees a ball staged right before the shooter
     private GoBildaPrismDriver prism;    // LEDs (null if "prism" isn't in the robot configuration)
     private AllianceLight allianceLight; // goBILDA RGB light: blue / red for our alliance
-    private Ramp ramp;                   // flower ramp (two servos, "flower1" / "flower2")
+    private Ramp ramp;                   // flower ramp (two servos, "flower left" / "flower right")
 
 
     //==[STATE]=====================================================================================

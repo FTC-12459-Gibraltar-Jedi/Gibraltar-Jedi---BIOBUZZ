@@ -13,7 +13,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  * ║  Two servos that fold a ramp down in front of the robot to get pollen out of the flowers.   ║
  * ╚══════════════════════════════════════════════════════════════════════════════════════════════╝
  *
- *  Robot configuration: two SERVOS named "flower1" and "flower2".
+ *  Robot configuration: two SERVOS named "flower left" and "flower right" (all lowercase).
  *  If either name isn't in the configuration, that servo is skipped instead of crashing
  *  (telemetry says "NOT CONFIGURED") — check the names on the robot.
  *
@@ -22,7 +22,7 @@ import com.qualcomm.robotcore.hardware.Servo;
  *  ⚠ SETTING IT UP (live on FTC Dashboard → "Ramp"):
  *   1. DOWN = 0.5 is a guess. Change it until the ramp sits flat on the floor.
  *   2. If the two servos fight each other (one goes down, one goes up), they're mounted
- *      mirrored: set FLOWER2_REVERSED = true.
+ *      mirrored: set FLOWER_RIGHT_REVERSED = true.
  *   3. Copy the good values back into this file.
  */
 @Config("Ramp")
@@ -32,18 +32,18 @@ public class Ramp {
 
     public static double UP = 0.0;                    // ramp all the way up (stowed)
     public static double DOWN = 0.5;                  // ⚠ GUESS — ramp folded down to the floor
-    public static boolean FLOWER2_REVERSED = false;   // true if flower2 is mounted mirrored to flower1
+    public static boolean FLOWER_RIGHT_REVERSED = false;   // true if the right servo is mounted mirrored to the left
 
 
     //==[HARDWARE]==================================================================================
 
-    private final Servo flower1;   // "flower1" (null if not configured)
-    private final Servo flower2;   // "flower2" (null if not configured)
+    private final Servo flowerLeft;    // "flower left"  (null if not configured)
+    private final Servo flowerRight;   // "flower right" (null if not configured)
     private boolean down = false;
 
     public Ramp(HardwareMap hardwareMap) {
-        flower1 = hardwareMap.tryGet(Servo.class, "flower1");
-        flower2 = hardwareMap.tryGet(Servo.class, "flower2");
+        flowerLeft = hardwareMap.tryGet(Servo.class, "flower left");
+        flowerRight = hardwareMap.tryGet(Servo.class, "flower right");
         up();
     }
 
@@ -58,14 +58,14 @@ public class Ramp {
     // call every loop so Dashboard changes to UP / DOWN show up right away
     public void apply() {
         double pos = down ? DOWN : UP;
-        if (flower1 != null) flower1.setPosition(pos);
-        if (flower2 != null) flower2.setPosition(FLOWER2_REVERSED ? 1.0 - pos : pos);
+        if (flowerLeft != null) flowerLeft.setPosition(pos);
+        if (flowerRight != null) flowerRight.setPosition(FLOWER_RIGHT_REVERSED ? 1.0 - pos : pos);
     }
 
     public String status() {
-        if (flower1 == null && flower2 == null) return "NOT CONFIGURED (\"flower1\", \"flower2\")";
-        if (flower1 == null) return "\"flower1\" NOT CONFIGURED";
-        if (flower2 == null) return "\"flower2\" NOT CONFIGURED";
+        if (flowerLeft == null && flowerRight == null) return "NOT CONFIGURED (\"flower left\", \"flower right\")";
+        if (flowerLeft == null) return "\"flower left\" NOT CONFIGURED";
+        if (flowerRight == null) return "\"flower right\" NOT CONFIGURED";
         return down ? "DOWN" : "up";
     }
 
