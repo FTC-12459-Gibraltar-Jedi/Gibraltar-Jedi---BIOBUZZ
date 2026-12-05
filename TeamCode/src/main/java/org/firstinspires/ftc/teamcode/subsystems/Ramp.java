@@ -31,7 +31,8 @@ public class Ramp {
     //==[SETTINGS]==================================================================================
 
     public static double UP = 0.0;                    // ramp all the way up (stowed)
-    public static double DOWN = 0.48;                  // ⚠ GUESS — ramp folded down to the floor
+    public static double MID = 0.2;                   // partway down (gamepad 1 B)
+    public static double DOWN = 0.48;                 // ramp folded down to the floor (gamepad 1 A)
     public static boolean FLOWER_RIGHT_REVERSED = true;    // right servo is mounted mirrored to the left, so it's inverted
 
 
@@ -39,7 +40,8 @@ public class Ramp {
 
     private final Servo flowerLeft;    // "flower left"  (null if not configured)
     private final Servo flowerRight;   // "flower right" (null if not configured)
-    private boolean down = false;
+    private enum Spot { UP, MID, DOWN }
+    private Spot spot = Spot.UP;
 
     public Ramp(HardwareMap hardwareMap) {
         flowerLeft = hardwareMap.tryGet(Servo.class, "flower left");
@@ -50,14 +52,19 @@ public class Ramp {
 
     //==[CONTROL]===================================================================================
 
-    public void up()     { down = false; apply(); }
-    public void down()   { down = true;  apply(); }
-    public void toggle() { down = !down; apply(); }
-    public boolean isDown() { return down; }
+    public void up()     { spot = Spot.UP;   apply(); }
+    public void mid()    { spot = Spot.MID;  apply(); }
+    public void down()   { spot = Spot.DOWN; apply(); }
 
-    // call every loop so Dashboard changes to UP / DOWN show up right away
+    // press once to go there, press the same button again to go back UP
+    public void toggleDown() { if (spot == Spot.DOWN) up(); else down(); }
+    public void toggleMid()  { if (spot == Spot.MID)  up(); else mid(); }
+
+    public boolean isDown() { return spot == Spot.DOWN; }
+
+    // call every loop so Dashboard changes to UP / MID / DOWN show up right away
     public void apply() {
-        double pos = down ? DOWN : UP;
+        double pos = spot == Spot.DOWN ? DOWN : spot == Spot.MID ? MID : UP;
         if (flowerLeft != null) flowerLeft.setPosition(pos);
         if (flowerRight != null) flowerRight.setPosition(FLOWER_RIGHT_REVERSED ? 1.0 - pos : pos);
     }
@@ -66,7 +73,7 @@ public class Ramp {
         if (flowerLeft == null && flowerRight == null) return "NOT CONFIGURED (\"flower left\", \"flower right\")";
         if (flowerLeft == null) return "\"flower left\" NOT CONFIGURED";
         if (flowerRight == null) return "\"flower right\" NOT CONFIGURED";
-        return down ? "DOWN" : "up";
+        return spot == Spot.DOWN ? "DOWN" : spot == Spot.MID ? "MID" : "up";
     }
 
 

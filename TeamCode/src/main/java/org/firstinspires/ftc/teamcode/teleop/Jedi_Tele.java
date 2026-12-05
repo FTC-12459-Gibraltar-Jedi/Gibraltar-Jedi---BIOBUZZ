@@ -52,6 +52,7 @@ import java.util.Locale;
  *   Left trigger ..... Outtake / spit out — overrides everything else on the intake
  *   (automatic) ...... Driving BACKWARDS runs the intake in so balls aren't dragged out
  *   A ................ Flower ramp DOWN / UP (toggle)
+ *   B ................ Flower ramp MID (0.2) / UP (toggle)
  *
  *  GAMEPAD 2 — OPERATOR
  *  ────────────────────
@@ -176,6 +177,7 @@ public class Jedi_Tele extends OpMode {
 
     @Override
     public void start() {
+        gamepad1.bWasPressed();   // forget B presses from INIT (B = red there), so the ramp doesn't move at start
         if (OpModeStorage.autonomousEndPose != null) {
             // pick up exactly where auto left off, then forget it so a later TeleOp doesn't reuse it
             follower.setPose(OpModeStorage.autonomousEndPose);
@@ -438,11 +440,12 @@ public class Jedi_Tele extends OpMode {
 
 
     // =============================================================================================
-    //  FLOWER RAMP   (gamepad 1 A)
+    //  FLOWER RAMP   (gamepad 1 A = down, B = mid)
     // =============================================================================================
 
     private void updateRamp() {
-        if (gamepad1.aWasPressed()) ramp.toggle();
+        if (gamepad1.aWasPressed()) ramp.toggleDown();   // A: all the way down / back up
+        if (gamepad1.bWasPressed()) ramp.toggleMid();    // B: midpoint / back up
         ramp.apply();   // so Dashboard changes to Ramp UP / DOWN show right away
     }
 
@@ -502,7 +505,7 @@ public class Jedi_Tele extends OpMode {
                 shooter.getCurrentRpm(), shooter.getTargetRpm()));
         telemetry.addData("Ready to Shoot", shooter.atSpeed() ? "YES" : "no");
         telemetry.addData("Transfer", transferMode + (shooting ? "   (turret yaw LOCKED)" : ""));
-        telemetry.addData("Flower ramp (GP1 A)", ramp.status());
+        telemetry.addData("Flower ramp (GP1 A down / B mid)", ramp.status());
         telemetry.addData("Ball Sensor", !ballSensor.isConnected() ? "NOT CONFIGURED (\"ballSensor\")"
                 : ballSensor.hasBall() ? "BALL" : "empty");
         telemetry.addData("Motor Power", String.format(Locale.US, "%.2f", shooter.getPower()));
