@@ -46,6 +46,7 @@ public class Shooter {
     private boolean running = false;                        // flywheel on/off
     private boolean loading = false;                        // hood parked for a hood swap (flywheel forced off)
     private boolean onFarHalf = false;                      // true = above y 72 (far goal), false = below (close goal)
+    private boolean yawLocked = false;                      // true = turret target frozen (while feeding shots)
 
     // flywheel PIDF bookkeeping
     private final ElapsedTime timer = new ElapsedTime();
@@ -53,9 +54,15 @@ public class Shooter {
     private double currentRpm = 0.0;
     private double power = 0.0;
 
-    // turret PID bookkeepingz
+    // turret PID bookkeeping
     private double turretLastError = 0.0;
     private double turretPower = 0.0;
+
+    // turret safety: cuts power if the encoder doesn't match what the motor is doing
+    private final ElapsedTime turretCheckTimer = new ElapsedTime();
+    private double turretCheckStartAngle = 0.0;
+    private String turretFault = null;      // null = OK; otherwise why the turret was shut off
+    private boolean turretWasPushing = false;
 
 
     //==[SETUP]=====================================================================================
@@ -80,6 +87,10 @@ public class Shooter {
         turretTargetDeg = 0;
         turretAngleDeg = 0;
         turretLastError = 0;
+        turretFault = null;                 // zeroing also clears a turret safety shutoff
+        turretWasPushing = false;
+        turretCheckStartAngle = 0;
+        turretCheckTimer.reset();
     }
 
 
@@ -102,11 +113,19 @@ public class Shooter {
         double turretOut = ShooterConstants.TURRET_kP * turretError
                 + ShooterConstants.TURRET_kD * (turretError - turretLastError) / dt;
         turretLastError = turretError;
-        if (Math.abs(turretError) < ShooterConstants.TURRET_DEADBAND_DEG) turretOut = 0;
+        if (Math.abs(turretError) < ShooterConstants.TURRET_DEADBAND_DEG) {
+            turretOut = 0;                                                     // close enough: brake holds it
+        } else {
+            turretOut += Math.signum(turretError) * ShooterConstants.TURRET_kS; // enough push to actually move
+        }
+
+        // safety: if the encoder isn't tracking the motor (unplugged, wrong port, backwards), the
+        // turret would spin forever and wrap its wires — so shut it off instead
+        checkTurretSafety(turretError, turretOut);
 
         // YAW_DIRECTION is applied to both the reading and the power, so flipping it only changes
-        // which way is "left" — it can never make the turret run away
-        turretPower = ShooterConstants.YAW_DIRECTION
+        // which way is "left" — it can never make the turret run away by itself
+        turretPower = turretFault != null ? 0 : ShooterConstants.YAW_DIRECTION
                 * clamp(turretOut, -ShooterConstants.TURRET_MAX_POWER, ShooterConstants.TURRET_MAX_POWER);
         turretMotor.setPower(turretPower);
 
@@ -126,6 +145,50 @@ public class Shooter {
     }
 
 
+    //==[TURRET SAFETY]=============================================================================
+    // Every TURRET_CHECK_SECONDS while the turret is being pushed toward a target that's far away,
+    // check that the encoder actually moved, and moved the right way. Also stop if it's way past
+    // its limits. Press gamepad 2 X (turret forward reset) to clear a shutoff after fixing it.
+
+    private static final double TURRET_CHECK_SECONDS = 0.5;
+    private static final double TURRET_CHECK_MIN_ERROR_DEG = 8;    // only check when this far from target
+    private static final double TURRET_MIN_MOVE_DEG = 1;           // must move at least this much per check
+    private static final double TURRET_OVER_LIMIT_DEG = 20;        // this far past a limit = runaway
+
+    private void checkTurretSafety(double error, double out) {
+        if (turretFault != null) return;
+
+        if (turretAngleDeg > ShooterConstants.TURRET_MAX_DEG + TURRET_OVER_LIMIT_DEG
+                || turretAngleDeg < ShooterConstants.TURRET_MIN_DEG - TURRET_OVER_LIMIT_DEG) {
+            turretFault = "turret went way past its limit";
+            return;
+        }
+
+        boolean pushingHard = out != 0 && Math.abs(error) > TURRET_CHECK_MIN_ERROR_DEG;
+        if (!pushingHard || !turretWasPushing) {
+            // not trying to move far right now — or JUST started (e.g. first loop of an auto, after
+            // sitting in INIT): start a fresh check window from here so old time isn't counted
+            turretWasPushing = pushingHard;
+            turretCheckStartAngle = turretAngleDeg;
+            turretCheckTimer.reset();
+            return;
+        }
+        if (turretCheckTimer.seconds() < TURRET_CHECK_SECONDS) return;
+
+        double moved = turretAngleDeg - turretCheckStartAngle;
+        if (Math.abs(moved) < TURRET_MIN_MOVE_DEG) {
+            turretFault = "powered but encoder not changing (check turret encoder cable / port)";
+        } else if (moved * Math.signum(error) < 0) {
+            turretFault = "moving AWAY from its target (encoder reading backwards)";
+        }
+        turretCheckStartAngle = turretAngleDeg;
+        turretCheckTimer.reset();
+    }
+
+    // null when the turret is OK; otherwise the reason it was shut off
+    public String getTurretFault() { return turretFault; }
+
+
     //==[AIMING]====================================================================================
 
     // Our alliance's goal on the half of the field the robot is on (split at FIELD_MIDLINE_Y).
@@ -140,21 +203,45 @@ public class Shooter {
     // Points the turret at the goal and sets hood pitch + RPM from the distance (SHOT_TABLE).
     public void aimAt(Pose robot, Pose goal) {
         double distance = distanceToGoal(robot, goal);
-        turretTargetDeg = turretAngleForPose(robot, goal);
+        if (!yawLocked) turretTargetDeg = turretAngleForPose(robot, goal);
         pitch = clamp(interpolateShotTable(distance, 1), ShooterConstants.PITCH_MIN, ShooterConstants.PITCH_MAX);
         targetRpm = interpolateShotTable(distance, 2);
     }
 
-    // Loads a SHOT_TABLE row:  0 = close   1 = middle   2 = far
+    // Loads a PRESETS row (turret angle + hood + RPM):  0 = close   1 = middle   2 = far
     public void applyPreset(int row) {
-        pitch = ShooterConstants.SHOT_TABLE[row][1];
-        targetRpm = ShooterConstants.SHOT_TABLE[row][2];
+        double[] preset = ShooterConstants.PRESETS[row];
+        turretTargetDeg = preset[0];
+        pitch = preset[1];
+        targetRpm = preset[2];
+    }
+
+    // Sets turret angle, hood, and RPM directly (used by autos with a fixed shot).
+    public void setShot(double turretDeg, double hoodPitch, double rpm) {
+        turretTargetDeg = turretDeg;
+        pitch = hoodPitch;
+        targetRpm = rpm;
+    }
+
+    // Saves the current turret target, hood, and RPM into a PRESETS row, and writes all presets
+    // to a file on the Control Hub so they survive reboots (see PresetStorage).
+    public void savePreset(int row) {
+        double[] preset = ShooterConstants.PRESETS[row];
+        preset[0] = turretTargetDeg;
+        preset[1] = pitch;
+        preset[2] = targetRpm;
+        PresetStorage.save();
     }
 
 
     //==[MANUAL CONTROLS]===========================================================================
 
-    public void adjustYaw(double degrees) { turretTargetDeg += degrees; }
+    public void adjustYaw(double degrees) { if (!yawLocked) turretTargetDeg += degrees; }
+
+    // While locked, the stick and auto aim can't move the turret; it holds its current target.
+    // (Presets, autos' setShot, and the X forward reset still work.)
+    public void setYawLocked(boolean locked) { yawLocked = locked; }
+    public boolean isYawLocked()             { return yawLocked; }
     public void setTurretTargetDeg(double degrees) { turretTargetDeg = degrees; }   // 0 = straight forward
     public void adjustPitch(double delta) { pitch += delta; }
     public void adjustRpm(double delta)   { targetRpm = Math.max(0, targetRpm + delta); }
@@ -176,6 +263,7 @@ public class Shooter {
     public double getTurretTargetDeg() { return turretTargetDeg; }
     public double getTurretAngleDeg()  { return turretAngleDeg; }
     public double getTurretPower()     { return turretPower; }
+    public int getTurretTicks()        { return turretMotor.getCurrentPosition(); }   // raw encoder count
     public double getPitch()       { return pitch; }
     public double getTargetRpm()   { return targetRpm; }
     public double getCurrentRpm()  { return currentRpm; }

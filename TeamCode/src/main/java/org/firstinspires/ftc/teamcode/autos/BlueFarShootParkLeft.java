@@ -1,0 +1,15 @@
+package org.firstinspires.ftc.teamcode.autos;
+
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+
+import org.firstinspires.ftc.teamcode.pedro.FieldConstants;
+
+// BLUE Far - Shoot + Park Left. Path: AutoPaths.FAR_PARK_LEFT (red side), rotated 180° for blue.
+// Aim + times: AutoShots. Hide it from the Driver Station: put @Disabled above @Autonomous.
+@Autonomous(name = "Blue - Far - Shoot + Park Left", group = "Blue")
+public class BlueFarShootParkLeft extends ShootParkAuto {
+    public BlueFarShootParkLeft() {
+        super("BLUE - FAR - SHOOT + PARK LEFT", true, Spot.FAR, Timing.NOW,
+                FieldConstants.RED_FAR_START, AutoPaths.FAR_PARK_LEFT);
+    }
+}

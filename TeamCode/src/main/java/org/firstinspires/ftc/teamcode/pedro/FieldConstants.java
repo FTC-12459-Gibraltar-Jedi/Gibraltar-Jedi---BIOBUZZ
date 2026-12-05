@@ -79,6 +79,43 @@ public class FieldConstants {
     public static final double MIDLINE_DEADBAND = 2;   // inches past the line before switching, so it doesn't flicker
 
 
+    //==[AUTO START SPOTS — RED (blue = redToBlue of these)]=======================================
+    //  RED FAR   = corner by (0, 0), far from the parking area
+    //  RED CLOSE = the other red corner (high y), right next to the parking area
+    //  Both face 0° (toward the middle of the field).
+
+    public static final Pose RED_FAR_START   = new Pose(8, 10, Math.toRadians(0));
+    public static final Pose RED_CLOSE_START = new Pose(8, 133.5, Math.toRadians(0));
+    public static final Pose RED_STRAIGHT_START = new Pose(57.5, 8, Math.toRadians(90));   // on the audience wall, facing up the field
+
+    //==[AUTO PARK SPOTS — RED (blue = redToBlue of these)]========================================
+    //  Left / right as seen by the RED drivers (standing at x = 0, looking toward +x).
+    //  Heading 0° (facing the middle) unless an auto says otherwise.
+
+    public static final Pose RED_PARK_RIGHT = new Pose(12, 94, Math.toRadians(0));
+    public static final Pose RED_PARK_LEFT  = new Pose(12, 120, Math.toRadians(0));
+
+
+    //==[RED → BLUE]==============================================================================
+    // The blue side is NOT a mirror of red — it's red ROTATED 180° around the field center.
+    // Write every auto with RED poses, and blue gets them through this:
+    //     x → 144 − x      y → 144 − y      heading → heading + 180°
+    // Left stays left: if red turns left / aims the turret left, blue does too.
+
+    public static final double FIELD_SIZE = 144;
+
+    public static Pose redToBlue(Pose red) {
+        double heading = red.heading() + Math.PI;
+        heading = ((heading % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);   // keep it 0..360°
+        return new Pose(FIELD_SIZE - red.x(), FIELD_SIZE - red.y(), heading);
+    }
+
+    // red pose as-is for red, rotated for blue
+    public static Pose forAlliance(Pose red, boolean blueAlliance) {
+        return blueAlliance ? redToBlue(red) : red;
+    }
+
+
     //==[HELPERS]===================================================================================
 
     public static Pose goalFor(boolean blueAlliance, boolean farHalf) {

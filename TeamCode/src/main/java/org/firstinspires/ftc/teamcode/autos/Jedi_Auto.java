@@ -18,6 +18,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 import java.util.Locale;
@@ -115,11 +116,14 @@ public class Jedi_Auto extends OpMode {
     //  OPMODE LIFECYCLE
     // =============================================================================================
 
+    private AllianceLight allianceLight;   // goBILDA RGB light: blue / red for our alliance
+
     @Override
     public void init() {
         Scheduler.reset();   // the scheduler is static: clear anything left over from the last OpMode
 
         follower = Constants.create(hardwareMap);
+        allianceLight = new AllianceLight(hardwareMap);
         shooter = new Shooter(hardwareMap);
 
         // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
@@ -128,6 +132,7 @@ public class Jedi_Auto extends OpMode {
 
     @Override
     public void init_loop() {
+        allianceLight.show(blueAlliance);
         if (gamepad1.x || gamepad2.x) blueAlliance = true;
         if (gamepad1.b || gamepad2.b) blueAlliance = false;
 
@@ -160,6 +165,7 @@ public class Jedi_Auto extends OpMode {
 
     @Override
     public void stop() {
+        if (allianceLight != null) allianceLight.off();
         // hand our final position and alliance to TeleOp (position only if auto actually ran)
         if (startPose != null) {
             OpModeStorage.autonomousEndPose = follower.pose();

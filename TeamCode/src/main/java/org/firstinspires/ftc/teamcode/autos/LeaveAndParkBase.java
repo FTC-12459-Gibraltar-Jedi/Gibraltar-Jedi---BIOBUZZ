@@ -13,6 +13,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
 
 import java.util.Locale;
 
@@ -92,14 +93,18 @@ public abstract class LeaveAndParkBase extends OpMode {
     //  OPMODE LIFECYCLE
     // =============================================================================================
 
+    private AllianceLight allianceLight;   // goBILDA RGB light: blue / red for our alliance
+
     @Override
     public void init() {
         Scheduler.reset();   // the scheduler is static: clear anything left over from the last OpMode
         follower = Constants.create(hardwareMap);
+        allianceLight = new AllianceLight(hardwareMap);
     }
 
     @Override
     public void init_loop() {
+        allianceLight.show(blueAlliance);
         // ---- menu controls ----
         if (gamepad1.dpadUpWasPressed() || gamepad1.dpadDownWasPressed()) editingStart = !editingStart;
 
@@ -145,6 +150,7 @@ public abstract class LeaveAndParkBase extends OpMode {
 
     @Override
     public void stop() {
+        if (allianceLight != null) allianceLight.off();
         // hand our position and alliance to TeleOp so it's ready to go (only if auto actually ran)
         if (started) {
             OpModeStorage.autonomousEndPose = follower.pose();

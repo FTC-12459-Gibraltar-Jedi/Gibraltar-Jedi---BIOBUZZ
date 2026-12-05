@@ -1,0 +1,298 @@
+package org.firstinspires.ftc.teamcode.autos;
+
+import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.api.Paths.path;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.instant;
+import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.waitUntil;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
+
+import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.teamcode.OpModeStorage;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.FieldConstants;
+import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
+
+import java.util.Locale;
+
+/*
+ * ╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+ * ║  SHOOT + PARK AUTO — SHARED CODE (not an auto by itself)                                     ║
+ * ║  Every "Shoot + Park" auto is a tiny file that gives: the start spot + the path legs (RED).  ║
+ * ║  The BLUE copy uses the same legs, rotated 180° around the field center automatically.      ║
+ * ╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+ *
+ *  BEFORE INIT: robot on the start spot, turret pointed STRAIGHT FORWARD (INIT makes that 0°).
+ *
+ *  ROUTINE (all numbers in AutoShots)
+ *   1. Turret to the start spot's angle, hood + RPM from its preset, flywheel spins up
+ *   2. WAIT_TO_SHOOT autos only: wait until WAIT_TO_SHOOT_AT_SEC (flywheel keeps spinning)
+ *   3. Wait for the flywheel to reach speed, then SETTLE_SEC more so it levels off
+ *   4. Open the ball stop, feed (transfer + intake) for FIRE_SEC, reverse the transfer for
+ *      UNJAM_SEC, forward again for CLEAR_SEC, close the stop
+ *   5. WAIT_TO_MOVE autos only: wait until WAIT_TO_MOVE_AT_SEC
+ *   6. Drive the legs to park, then hand the position, alliance, and turret zero to TeleOp
+ *  Times count from the START of auto (30 s long), so they're the same every match.
+ */
+public abstract class ShootParkAuto extends OpMode {
+
+    //==[START SPOTS — which AutoShots numbers to use]==============================================
+
+    protected enum Spot { FAR, CLOSE, STRAIGHT }
+
+    //==[TIMING VARIANTS]===========================================================================
+
+    protected enum Timing {
+        NOW,             // shoot right away, drive right away
+        WAIT_TO_MOVE,    // shoot right away, start driving at WAIT_TO_MOVE_AT_SEC
+        WAIT_TO_SHOOT    // shoot at WAIT_TO_SHOOT_AT_SEC, then drive right away
+    }
+
+
+    //==[PATH LEGS — copied from the visualizer .json (RED side)]==================================
+
+    protected static final class Leg {
+        final double x, y;            // where this leg ENDS (red side)
+        final String heading;         // "linear", "tangent", "reverse", "constant"
+        final double startDeg, endDeg;
+
+        private Leg(double x, double y, String heading, double startDeg, double endDeg) {
+            this.x = x; this.y = y; this.heading = heading; this.startDeg = startDeg; this.endDeg = endDeg;
+        }
+    }
+
+    /** heading turns smoothly from startDeg to endDeg (visualizer "linear") */
+    protected static Leg linear(double x, double y, double startDeg, double endDeg) {
+        return new Leg(x, y, "linear", startDeg, endDeg);
+    }
+    /** robot faces the way it drives (visualizer "tangential") */
+    protected static Leg tangent(double x, double y) { return new Leg(x, y, "tangent", 0, 0); }
+    /** robot drives BACKWARDS along the line (visualizer "tangential" + reverse) */
+    protected static Leg reverse(double x, double y) { return new Leg(x, y, "reverse", 0, 0); }
+    /** robot holds one heading the whole leg */
+    protected static Leg constant(double x, double y, double deg) { return new Leg(x, y, "constant", deg, deg); }
+
+
+    //==[SETUP FROM EACH AUTO FILE]=================================================================
+
+    private final String name;
+    private final boolean blueAlliance;
+    private final Spot spot;
+    private final Timing timing;
+    private final Pose startPose;       // already rotated for blue
+    private final Leg[] legs;           // red side
+
+    protected ShootParkAuto(String name, boolean blueAlliance, Spot spot, Timing timing,
+                            Pose redStart, Leg... legs) {
+        this.name = name;
+        this.blueAlliance = blueAlliance;
+        this.spot = spot;
+        this.timing = timing;
+        this.startPose = FieldConstants.forAlliance(redStart, blueAlliance);
+        this.legs = legs;
+    }
+
+
+    //==[BUILDING THE PATHS]========================================================================
+
+    private Pose sidePose(double x, double y) {
+        return FieldConstants.forAlliance(new Pose(x, y, 0), blueAlliance);
+    }
+
+    private double sideHeading(double redDeg) {
+        return Math.toRadians(blueAlliance ? redDeg + 180 : redDeg);
+    }
+
+    private Path parkPath() {
+        Path[] paths = new Path[legs.length];
+        Pose from = startPose;
+        for (int i = 0; i < legs.length; i++) {
+            Leg leg = legs[i];
+            Pose to = sidePose(leg.x, leg.y);
+            Path p = line(from, to);
+            switch (leg.heading) {
+                case "linear":   p = p.linear(sideHeading(leg.startDeg), sideHeading(leg.endDeg)); break;
+                case "constant": p = p.constant(sideHeading(leg.endDeg)); break;
+                case "reverse":  p = p.reverseTangent(); break;
+                default:         p = p.tangent(); break;
+            }
+            paths[i] = p;
+            from = to;
+        }
+        return path(paths);
+    }
+
+
+    //==[ROUTINE]===================================================================================
+
+    private Command autoRoutine() {
+        double shootAt = timing == Timing.WAIT_TO_SHOOT ? AutoShots.WAIT_TO_SHOOT_AT_SEC : 0;
+        double driveAt = timing == Timing.WAIT_TO_MOVE ? AutoShots.WAIT_TO_MOVE_AT_SEC : 0;
+
+        return sequential(
+                // ---- 1. aim + spin up ----
+                instant(() -> {
+                    shooter.applyPreset(presetRow());          // hood + RPM
+                    shooter.setTurretTargetDeg(turretDeg());   // turret angle for this start spot
+                }),
+                shooter.spinUp(),
+
+                // ---- 2. (wait-to-shoot autos) hold until it's time to shoot ----
+                instant(() -> status = shootAt > 0 ? "waiting to shoot" : "spinning up"),
+                waitUntil(() -> autoTimer.seconds() >= shootAt),
+
+                // ---- 3. at speed, then let it level off ----
+                instant(() -> status = "spinning up"),
+                shooter.waitForSpeed().raceWith(waitMs(AutoShots.SPIN_UP_TIMEOUT_MS)),
+                waitMs(AutoShots.SETTLE_SEC * 1000),
+
+                // ---- 4. shoot ----
+                instant(() -> status = "SHOOTING"),
+                transfer.openStopCommand(),
+                waitMs(Transfer.STOP_OPEN_SEC * 1000),
+                intake.feed(),
+                transfer.feedCommand(),
+                waitMs(AutoShots.FIRE_SEC * 1000),
+                instant(() -> status = "UNJAM (reverse)"),
+                intake.stop(),                                  // UNJAM: reverse to free a stuck ball
+                instant(transfer::unjam),
+                waitMs(AutoShots.UNJAM_SEC * 1000),
+                instant(() -> status = "CLEAR (forward again)"),
+                intake.feed(),                                  // CLEAR: forward again to launch it
+                transfer.feedCommand(),
+                waitMs(AutoShots.CLEAR_SEC * 1000),
+                intake.stop(),
+                transfer.stopCommand(),
+                transfer.closeStopCommand(),
+                shooter.stop(),
+
+                // ---- 5. (wait-to-move autos) hold until it's time to drive ----
+                instant(() -> status = driveAt > 0 ? "waiting to park" : "driving to park"),
+                waitUntil(() -> autoTimer.seconds() >= driveAt),
+
+                // ---- 6. park ----
+                instant(() -> status = "driving to park"),
+                follow(follower, parkPath()),
+                instant(() -> status = "PARKED")
+        );
+    }
+
+    private double turretDeg() {
+        switch (spot) {
+            case CLOSE:    return AutoShots.CLOSE_TURRET_DEG;
+            case STRAIGHT: return AutoShots.STRAIGHT_TURRET_DEG;
+            default:       return AutoShots.FAR_TURRET_DEG;
+        }
+    }
+
+    private int presetRow() {
+        switch (spot) {
+            case CLOSE:    return AutoShots.CLOSE_PRESET_ROW;
+            case STRAIGHT: return AutoShots.STRAIGHT_PRESET_ROW;
+            default:       return AutoShots.FAR_PRESET_ROW;
+        }
+    }
+
+
+    //==[HARDWARE + STATE]==========================================================================
+
+    private Follower follower;
+    private Shooter shooter;
+    private Intake intake;
+    private Transfer transfer;
+    private AllianceLight allianceLight;
+
+    private final ElapsedTime autoTimer = new ElapsedTime();   // time since START
+    private boolean started = false;
+    private String status = "shooting";
+
+
+    // =============================================================================================
+    //  OPMODE LIFECYCLE
+    // =============================================================================================
+
+    @Override
+    public void init() {
+        Scheduler.reset();   // the scheduler is static: clear anything left over from the last OpMode
+
+        // tell TeleOp our alliance right away — even if this auto is stopped before it starts
+        OpModeStorage.blueAlliance = blueAlliance;
+
+        follower = Constants.create(hardwareMap);
+        allianceLight = new AllianceLight(hardwareMap);
+        shooter = new Shooter(hardwareMap);
+        intake = new Intake(hardwareMap);
+        transfer = new Transfer(hardwareMap);
+
+        // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
+        shooter.zeroTurret();
+    }
+
+    @Override
+    public void init_loop() {
+        allianceLight.show(blueAlliance);
+
+        telemetry.addLine("════════ " + name + " ════════");
+        telemetry.addData("Timing", timing == Timing.WAIT_TO_SHOOT
+                ? String.format(Locale.US, "WAIT, shoot at %.0f s, then park", AutoShots.WAIT_TO_SHOOT_AT_SEC)
+                : timing == Timing.WAIT_TO_MOVE
+                ? String.format(Locale.US, "shoot now, WAIT, drive at %.0f s", AutoShots.WAIT_TO_MOVE_AT_SEC)
+                : "shoot now, then park");
+        telemetry.addLine();
+        telemetry.addData("Start spot", String.format(Locale.US, "%s  (x %.1f, y %.1f, %.0f°)",
+                spot, startPose.x(), startPose.y(), Math.toDegrees(startPose.heading())));
+        telemetry.addLine("Turret pointed STRAIGHT FORWARD before INIT.");
+    }
+
+    @Override
+    public void start() {
+        started = true;
+        autoTimer.reset();
+        follower.setPose(startPose);
+        follower.update();
+        schedule(autoRoutine());
+    }
+
+    @Override
+    public void loop() {
+        follower.update();
+        Scheduler.execute();
+        shooter.update();
+
+        Pose pose = follower.pose();
+        telemetry.addData("Status", status);
+        telemetry.addData("Time", String.format(Locale.US, "%.1f s", autoTimer.seconds()));
+        telemetry.addData("Position", String.format(Locale.US, "x %.1f   y %.1f   heading %.0f°",
+                pose.x(), pose.y(), Math.toDegrees(pose.heading())));
+        telemetry.addData("Flywheel RPM", String.format(Locale.US, "%.0f / %.0f target",
+                shooter.getCurrentRpm(), shooter.getTargetRpm()));
+        telemetry.addData("Turret", String.format(Locale.US, "%.1f° / %.1f° target",
+                shooter.getTurretAngleDeg(), shooter.getTurretTargetDeg()));
+        if (shooter.getTurretFault() != null) {
+            telemetry.addLine("⛔ TURRET SHUT OFF: " + shooter.getTurretFault());
+        }
+    }
+
+    @Override
+    public void stop() {
+        if (allianceLight != null) allianceLight.off();
+        // hand our final position, alliance, and turret zero to TeleOp (only if auto actually ran)
+        if (started) {
+            OpModeStorage.autonomousEndPose = follower.pose();
+            OpModeStorage.blueAlliance = blueAlliance;
+            OpModeStorage.turretZeroedByAuto = true;
+        }
+    }
+}

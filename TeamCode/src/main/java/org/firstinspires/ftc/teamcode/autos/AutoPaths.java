@@ -1,0 +1,53 @@
+package org.firstinspires.ftc.teamcode.autos;
+
+import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.linear;
+import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.reverse;
+import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.tangent;
+
+/*
+ * ╔══════════════════════════════════════════════════════════════════════════════════════════════╗
+ * ║  AUTO PATHS — every auto's drive, RED side, copied from the visualizer .pp.json files        ║
+ * ║  ➜ Edit a path HERE and both the red and blue version of that auto change.                   ║
+ * ╚══════════════════════════════════════════════════════════════════════════════════════════════╝
+ *
+ *  Each leg is where it ENDS (it starts where the last one ended):
+ *    linear(x, y, startDeg, endDeg)  heading turns from start to end    (visualizer "linear")
+ *    tangent(x, y)                   faces the way it drives            (visualizer "tangential")
+ *    reverse(x, y)                   drives BACKWARDS along the line    (visualizer "tangential" + reverse)
+ *    constant(x, y, deg)             holds one heading
+ *
+ *  Start spots and parks are in FieldConstants:
+ *    Far start (8, 10, 0°)   Close start (8, 133.5, 0°)   Straight start (57.5, 8, 90°)
+ *    Right park (12, 94)     Left park (12, 120)
+ */
+final class AutoPaths {
+
+    private AutoPaths() {}
+
+    // "Far Shoot and Park Left.pp.json"
+    static final ShootParkAuto.Leg[] FAR_PARK_LEFT = {
+            linear(25, 25, 0, 0),       // out of the corner
+            tangent(25, 120),           // up the field
+            reverse(12, 120),           // back into the LEFT park (ends facing 0°)
+    };
+
+    // "Far Shoot and Park Right.pp.json"
+    static final ShootParkAuto.Leg[] FAR_PARK_RIGHT = {
+            linear(25, 25, 0, 0),       // out of the corner
+            tangent(25, 94),            // up the field
+            reverse(12, 94),            // back into the RIGHT park (ends facing 0°)
+    };
+
+    // "Close Shoot and Park Left.pp.json"
+    static final ShootParkAuto.Leg[] CLOSE_PARK_LEFT = {
+            linear(12, 120, 0, 0),      // short hop into the LEFT park
+    };
+
+    // "Straight Shoot and Park Right.pp.json"
+    static final ShootParkAuto.Leg[] STRAIGHT_PARK_RIGHT = {
+            linear(57.5, 25, 90, 90),   // off the audience wall
+            tangent(25, 25),            // over toward our wall
+            tangent(25, 94),            // up the field
+            reverse(12, 94),            // back into the RIGHT park (ends facing 0°)
+    };
+}

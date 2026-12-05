@@ -6,19 +6,24 @@ import static com.pedropathing.api.Paths.path;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
+import static com.pedropathing.ivy.commands.Commands.waitUntil;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
+import com.acmerobotics.dashboard.config.Config;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Transfer;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 
 import java.util.Locale;
@@ -34,24 +39,32 @@ import java.util.Locale;
  *  BEFORE INIT:  place the robot on the start pose with the turret pointed STRAIGHT FORWARD
  *                (INIT makes that turret position 0°).
  *
+ *  LIVE TUNING:  FTC Dashboard → Configuration → "Shoot and Park Auto". Changes apply the next
+ *  time the auto starts; copy good values back into SETTINGS below.
+ *
  *  ROUTINE
- *   1. Turret straight forward, hood + flywheel speed from SHOT_TABLE row SHOOT_PRESET_ROW
- *      (plus PITCH_ADJUST / RPM_ADJUST), flywheel starts spinning immediately
- *   2. INTAKE_DELAY_MS later, the intake starts feeding the preloads into the shooter
- *   3. Keep shooting until SHOOT_TIME_MS after the start
- *   4. Stop the intake and flywheel
- *   5. Drive to park: straight line off the wall, then a curve
+ *   1. Turret, hood, and flywheel set from the dpad UP preset (ShooterConstants.PRESETS) — immediately
+ *   2. Wait for the flywheel to reach speed (or SPIN_UP_TIMEOUT_MS)
+ *   3. Shot sequence — same as TeleOp, times from subsystems/Transfer:
+ *        FIRE (transfer + intake forward) → quick UNJAM reverse → CLEAR forward again
+ *   4. Stop the intake, transfer, and flywheel
+ *   5. Wait until PARK_AT_MS after the start (gives our partner room), then drive to park:
+ *      straight line off the wall, then a curve
  *   6. When stopped, hand the final position, alliance, and turret zero to TeleOp
  */
+@Config("Shoot and Park Auto")
 public abstract class ShootAndParkBase extends OpMode {
 
-    //==[SETTINGS]==================================================================================
+    //==[SETTINGS — both alliances, live-editable in FTC Dashboard]=================================
 
-    private static final int SHOOT_PRESET_ROW = 2;          // SHOT_TABLE row: 0 = close, 1 = middle, 2 = far
-    private static final double PITCH_ADJUST = 0.02;        // added to the preset's hood angle (auto only)
-    private static final double RPM_ADJUST = -100;          // added to the preset's RPM (auto only)
-    private static final double INTAKE_DELAY_MS = 500;      // flywheel spin-up time before the intake starts
-    private static final double SHOOT_TIME_MS = 12000;      // total time from START until driving to park
+    // the shot from the start spot uses a TeleOp dpad preset (turret + hood + RPM from
+    // ShooterConstants.PRESETS):  0 = DOWN   1 = LEFT   2 = UP   3 = RIGHT
+    public static int SHOT_PRESET_ROW = 2;                  // dpad UP
+
+    // timing
+    public static double SPIN_UP_TIMEOUT_MS = 3000;         // max wait for the flywheel before shooting anyway
+    public static double PARK_AT_MS = 12000;                // don't start driving to park before this time
+                                                            // after START (0 = park right after shooting)
 
 
     //==[SETUP FROM BLUE / RED FILE]================================================================
@@ -90,20 +103,29 @@ public abstract class ShootAndParkBase extends OpMode {
     private Command autoRoutine() {
         return sequential(
                 // ---- shoot from the start spot ----
-                instant(() -> {
-                    shooter.setTurretTargetDeg(0);              // turret straight forward
-                    shooter.applyPreset(SHOOT_PRESET_ROW);      // hood angle + flywheel speed
-                    shooter.adjustPitch(PITCH_ADJUST);          // auto-only tweaks on top of the preset,
-                    shooter.adjustRpm(RPM_ADJUST);              // so TeleOp's presets stay the same
-                }),
+                instant(() -> shooter.applyPreset(SHOT_PRESET_ROW)),   // same as pressing dpad up
                 shooter.spinUp(),
-                waitMs(INTAKE_DELAY_MS),
-                intake.feed(),
-                waitMs(SHOOT_TIME_MS - INTAKE_DELAY_MS),
+                shooter.waitForSpeed().raceWith(waitMs(SPIN_UP_TIMEOUT_MS)),
+
+                // ---- shot sequence (same as TeleOp) ----
+                transfer.openStopCommand(),                      // OPEN the ball stop
+                waitMs(Transfer.STOP_OPEN_SEC * 1000),
+                intake.feed(),                                   // FIRE
+                transfer.feedCommand(),
+                waitMs(Transfer.FIRE_SEC * 1000),
+                intake.stop(),                                   // UNJAM: quick reverse
+                instant(transfer::unjam),
+                waitMs(Transfer.UNJAM_REVERSE_SEC * 1000),
+                intake.feed(),                                   // CLEAR: forward again
+                transfer.feedCommand(),
+                waitMs(Transfer.CLEAR_SEC * 1000),
                 intake.stop(),
+                transfer.stopCommand(),
+                transfer.closeStopCommand(),                     // close the ball stop again
                 shooter.stop(),
 
-                // ---- park ----
+                // ---- park (not before PARK_AT_MS) ----
+                waitUntil(() -> autoTimer.milliseconds() >= PARK_AT_MS),
                 follow(follower, path(driveOutPath(), curveToParkPath()))
         );
     }
@@ -114,20 +136,26 @@ public abstract class ShootAndParkBase extends OpMode {
     private Follower follower;
     private Shooter shooter;
     private Intake intake;
+    private Transfer transfer;
     private boolean started = false;
+    private final ElapsedTime autoTimer = new ElapsedTime();   // time since START
 
 
     // =============================================================================================
     //  OPMODE LIFECYCLE
     // =============================================================================================
 
+    private AllianceLight allianceLight;   // goBILDA RGB light: blue / red for our alliance
+
     @Override
     public void init() {
         Scheduler.reset();   // the scheduler is static: clear anything left over from the last OpMode
 
         follower = Constants.create(hardwareMap);
+        allianceLight = new AllianceLight(hardwareMap);
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap);
+        transfer = new Transfer(hardwareMap);
 
         // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
         shooter.zeroTurret();
@@ -135,6 +163,7 @@ public abstract class ShootAndParkBase extends OpMode {
 
     @Override
     public void init_loop() {
+        allianceLight.show(blueAlliance);
         telemetry.addLine("════════ " + (blueAlliance ? "BLUE" : "RED") + " SHOOT AND PARK ════════");
         telemetry.addLine("Robot on the start spot, turret pointed STRAIGHT FORWARD.");
     }
@@ -142,6 +171,7 @@ public abstract class ShootAndParkBase extends OpMode {
     @Override
     public void start() {
         started = true;
+        autoTimer.reset();
         follower.setPose(startPose);
         follower.update();
 
@@ -167,6 +197,7 @@ public abstract class ShootAndParkBase extends OpMode {
 
     @Override
     public void stop() {
+        if (allianceLight != null) allianceLight.off();
         // hand our final position, alliance, and turret zero to TeleOp (only if auto actually ran)
         if (started) {
             OpModeStorage.autonomousEndPose = follower.pose();

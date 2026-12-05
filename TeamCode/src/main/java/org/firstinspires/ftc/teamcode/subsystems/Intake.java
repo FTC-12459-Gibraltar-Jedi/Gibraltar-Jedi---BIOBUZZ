@@ -17,8 +17,8 @@ public class Intake {
 
     //==[SETTINGS]==================================================================================
 
-    public static final boolean REVERSED = true;    // flip if "in" spins the wrong way
-    public static final double FEED_POWER = 1.0;    // power used to feed balls into the shooter in auto
+    public static final boolean REVERSED = false;   // flip if "in" spins the wrong way (was true)
+    public static final double FEED_POWER = 1.0;    // power used while shooting (TeleOp + auto)
 
 
     //==[HARDWARE]==================================================================================
