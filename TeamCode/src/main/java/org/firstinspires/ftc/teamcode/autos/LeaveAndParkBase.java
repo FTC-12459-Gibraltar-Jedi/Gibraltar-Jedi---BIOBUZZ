@@ -1,11 +1,12 @@
 package org.firstinspires.ftc.teamcode.autos;
 
 import static com.pedropathing.api.Paths.line;
-import static com.pedropathing.api.Paths.path;
 import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
 import com.pedropathing.follower.Follower;
+import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.math.Pose;
 import com.pedropathing.paths.Path;
@@ -73,20 +74,21 @@ public abstract class LeaveAndParkBase extends OpMode {
 
     //==[PATH]======================================================================================
 
-    private Path leaveAndPark() {
+    private Command leaveAndPark() {
         Pose from = startPoses[start];
         Pose via = waypoints[start];
         Pose to = parkPoses[park];
 
         // no waypoint: one straight line, turning smoothly from the start heading to the park heading
         if (via == null) {
-            return line(from, to).linear(from, to);
+            return follow(follower, line(from, to).linear(from, to));
         }
 
-        // waypoint: drive out to it first, then over to park holding the park heading
-        return path(
-                line(from, via).linear(from, via),
-                line(via, to).constant(to)
+        // waypoint: drive out to it and STOP, then over to park holding the park heading
+        // (two separate follows so it doesn't carry speed through the waypoint and overshoot)
+        return sequential(
+                follow(follower, line(from, via).linear(from, via)),
+                follow(follower, line(via, to).constant(to))
         );
     }
 
@@ -140,7 +142,7 @@ public abstract class LeaveAndParkBase extends OpMode {
         follower.setPose(startPoses[start]);
         follower.update();
 
-        schedule(follow(follower, leaveAndPark()));
+        schedule(leaveAndPark());
     }
 
     @Override

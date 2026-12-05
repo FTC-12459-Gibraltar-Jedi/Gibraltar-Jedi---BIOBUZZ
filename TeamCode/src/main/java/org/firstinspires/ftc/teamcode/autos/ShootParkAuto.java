@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode.autos;
 
 import static com.pedropathing.api.Paths.line;
-import static com.pedropathing.api.Paths.path;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
@@ -116,7 +115,21 @@ public abstract class ShootParkAuto extends OpMode {
         return Math.toRadians(blueAlliance ? redDeg + 180 : redDeg);
     }
 
-    private Path parkPath() {
+    // each leg is its own follow, so the robot comes to a full stop at every corner before the
+    // next leg (chained into one path it carried its speed through the corners and overshot)
+    private Command parkDrive() {
+        Path[] paths = parkLegs();
+        Command[] steps = new Command[paths.length];
+        for (int i = 0; i < paths.length; i++) {
+            final int legNum = i + 1;
+            steps[i] = sequential(
+                    instant(() -> status = "driving to park (leg " + legNum + "/" + paths.length + ")"),
+                    follow(follower, paths[i]));
+        }
+        return sequential(steps);
+    }
+
+    private Path[] parkLegs() {
         Path[] paths = new Path[legs.length];
         Pose from = startPose;
         for (int i = 0; i < legs.length; i++) {
@@ -132,7 +145,7 @@ public abstract class ShootParkAuto extends OpMode {
             paths[i] = p;
             from = to;
         }
-        return path(paths);
+        return paths;
     }
 
 
@@ -182,7 +195,7 @@ public abstract class ShootParkAuto extends OpMode {
 
                 // ---- 6. park ----
                 instant(() -> status = "driving to park"),
-                follow(follower, parkPath()),
+                parkDrive(),
                 instant(() -> status = "PARKED")
         );
     }
