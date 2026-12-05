@@ -32,7 +32,7 @@ public class Ramp {
 
     public static double UP = 0.0;                    // ramp all the way up (stowed)
     public static double DOWN = 0.5;                  // ⚠ GUESS — ramp folded down to the floor
-    public static boolean FLOWER_RIGHT_REVERSED = false;   // true if the right servo is mounted mirrored to the left
+    public static boolean FLOWER_RIGHT_REVERSED = true;    // right servo is mounted mirrored to the left, so it's inverted
 
 
     //==[HARDWARE]==================================================================================
