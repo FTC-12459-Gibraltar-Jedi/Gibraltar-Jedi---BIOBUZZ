@@ -332,8 +332,8 @@ public class Jedi_Tele extends OpMode {
     //                                                        the automatic transfer)
     //   OUTTAKE  (gamepad 1 LT)                           → intake runs out, transfer stops
     //   INTAKING (gamepad 1 RT, or driving backwards)     → intake runs in; transfer pulls balls up
-    //                                                        until the ball sensor sees one, then holds
-    //                                                        it back with a little reverse power
+    //                                                        (same direction as the intake) until the
+    //                                                        ball sensor sees one, then stops
     //   otherwise                                         → both stopped
     //
     //   SHOT SEQUENCE (times in subsystems/Transfer):
@@ -428,10 +428,9 @@ public class Jedi_Tele extends OpMode {
             transferMode = "loading";
             transfer.load();
         } else if (intaking) {
-            // a ball is staged and the intake is still pushing balls up behind it:
-            // hold it back with a little reverse so it doesn't creep into the flywheel
-            transferMode = "ball ready (holding back)";
-            transfer.holdBack();
+            // a ball is staged: transfer stops (brakes) while the intake keeps pulling balls in
+            transferMode = "ball ready (transfer stopped)";
+            transfer.stop();
         } else {
             transferMode = ballSensor.hasBall() ? "ball ready" : "off";
             transfer.stop();
