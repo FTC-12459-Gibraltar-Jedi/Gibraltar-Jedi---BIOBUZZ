@@ -23,7 +23,7 @@ public class Transfer {
 
     public static final boolean REVERSED = false;   // flip if it pushes balls the wrong way
     public static double POWER = 1.0;               // power used to fire balls into the shooter
-    public static double LOAD_POWER = 0.35;         // power while pulling balls up to the sensor (then it stops)
+    public static double LOAD_POWER = 1.0;          // FORWARD power while intaking, until the sensor sees a ball (then it stops)
 
     // Ball stop servo ("stop") — sits between the transfer and the flywheel
     public static double STOP_CLOSED = 0.0;         // blocks balls (set the servo horn to block at 0)
