@@ -30,4 +30,13 @@ public class PathBraking {
     public static double BRAKE_AGGRESSION = 1.5;      // >1 = brake earlier. ~8" overshoot ≈ 1.4-1.5
     public static double MAX_PATH_SPEED = 0;          // fraction 0-1, 0 = no limit
     public static double MAX_BRAKING_POWER = 0.2;     // Pedro's default
+
+    // What the follower is ACTUALLY using (read back from Pedro's config) — shown in INIT telemetry
+    public static String status() {
+        double speed = Constants.foresightConfig.maxPathSpeed.get();
+        return String.format(java.util.Locale.US, "aggression %.2f   speed %s   braking power %.2f",
+                Constants.foresightConfig.brakeAggression.get(),
+                Double.isInfinite(speed) ? "no limit" : String.format(java.util.Locale.US, "%.0f%%", speed * 100),
+                Constants.foresightConfig.maxBrakingPower.get());
+    }
 }

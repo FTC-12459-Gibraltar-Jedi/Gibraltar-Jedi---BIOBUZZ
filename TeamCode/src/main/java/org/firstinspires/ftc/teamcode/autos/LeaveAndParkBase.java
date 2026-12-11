@@ -130,6 +130,7 @@ public abstract class LeaveAndParkBase extends OpMode {
 
         // ---- menu display ----
         telemetry.addLine("════════ " + (blueAlliance ? "BLUE" : "RED") + " LEAVE AND PARK ════════");
+        telemetry.addLine("Path Braking: " + org.firstinspires.ftc.teamcode.pedro.PathBraking.status());
         telemetry.addLine("Dpad up/down = pick row, left/right = change");
         telemetry.addLine();
         telemetry.addLine((editingStart ? " ▶ " : "    ") + "Start:  " + START_NAMES[start]);

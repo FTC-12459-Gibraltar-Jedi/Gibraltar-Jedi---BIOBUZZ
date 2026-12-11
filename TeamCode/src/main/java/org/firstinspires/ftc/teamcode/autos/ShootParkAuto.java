@@ -249,6 +249,7 @@ public abstract class ShootParkAuto extends OpMode {
         allianceLight.show(blueAlliance);
 
         telemetry.addLine("════════ " + name + " ════════");
+        telemetry.addLine("Path Braking: " + org.firstinspires.ftc.teamcode.pedro.PathBraking.status());
         telemetry.addData("Timing", timing == Timing.WAIT_TO_SHOOT
                 ? String.format(Locale.US, "WAIT, shoot at %.0f s, then park", AutoShots.WAIT_TO_SHOOT_AT_SEC)
                 : timing == Timing.WAIT_TO_MOVE

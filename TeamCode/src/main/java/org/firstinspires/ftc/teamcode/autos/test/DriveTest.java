@@ -94,6 +94,7 @@ public class DriveTest extends OpMode {
     @Override
     public void init_loop() {
         telemetry.addLine("════════ DRIVE TEST ════════");
+        telemetry.addLine("Path Braking: " + org.firstinspires.ftc.teamcode.pedro.PathBraking.status());
         telemetry.addLine("Place the robot exactly on the start: (7.88, 133.14), facing 0°.");
     }
 
