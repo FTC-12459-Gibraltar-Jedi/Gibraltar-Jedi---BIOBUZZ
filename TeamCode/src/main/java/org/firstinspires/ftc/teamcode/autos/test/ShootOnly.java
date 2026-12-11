@@ -29,7 +29,7 @@ import java.util.Locale;
  *  BEFORE INIT: turret pointed STRAIGHT FORWARD (INIT makes that turret position 0°).
  *
  *  ROUTINE
- *   1. Turret, hood, and flywheel from the dpad LEFT preset (turret -43° = RIGHT)
+ *   1. Turret, hood, and flywheel from the RIGHT BUMPER preset (turret -44° = RIGHT)
  *   2. Wait for the flywheel to reach speed (or SPIN_UP_TIMEOUT_MS)
  *   3. Shot sequence — same as TeleOp, times from subsystems/Transfer:
  *        FIRE (transfer + intake forward) → quick UNJAM reverse → CLEAR forward again
@@ -44,9 +44,9 @@ public class ShootOnly extends OpMode {
 
     //==[SETTINGS — live-editable in FTC Dashboard]=================================================
 
-    // turret + hood + RPM from a TeleOp dpad preset (ShooterConstants.PRESETS):
+    // turret + hood + RPM from a TeleOp preset (ShooterConstants.PRESETS):
     //   0 = DOWN   1 = LEFT (turret right, -43°)   2 = UP   3 = RIGHT (turret left, +43°)
-    public static int SHOT_PRESET_ROW = 1;                  // dpad LEFT — turret points right
+    public static int SHOT_PRESET_ROW = 1;                  // RIGHT BUMPER preset — turret points right
     public static double SPIN_UP_TIMEOUT_MS = 3000;         // max wait for the flywheel before shooting anyway
 
 

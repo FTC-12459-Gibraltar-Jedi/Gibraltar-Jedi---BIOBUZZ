@@ -37,7 +37,7 @@ import java.util.Locale;
  *  BEFORE INIT: robot on the start spot, turret pointed STRAIGHT FORWARD (INIT makes that 0°).
  *
  *  ROUTINE (all numbers in AutoShots)
- *   1. Load the start spot's dpad preset (turret + hood + RPM, same as TeleOp), flywheel spins up
+ *   1. Load the start spot's TeleOp preset (turret + hood + RPM, same as TeleOp), flywheel spins up
  *   2. WAIT_TO_SHOOT autos only: wait until WAIT_TO_SHOOT_AT_SEC (flywheel keeps spinning)
  *   3. Wait for the flywheel to reach speed, then SETTLE_SEC more so it levels off
  *   4. Open the ball stop, feed (transfer + intake) for FIRE_SEC, reverse the transfer for
@@ -157,7 +157,7 @@ public abstract class ShootParkAuto extends OpMode {
 
         return sequential(
                 // ---- 1. aim + spin up ----
-                instant(() -> shooter.applyPreset(presetRow())),   // turret + hood + RPM, same as the dpad preset
+                instant(() -> shooter.applyPreset(presetRow())),   // turret + hood + RPM, same as the TeleOp preset
                 shooter.spinUp(),
 
                 // ---- 2. (wait-to-shoot autos) hold until it's time to shoot ----

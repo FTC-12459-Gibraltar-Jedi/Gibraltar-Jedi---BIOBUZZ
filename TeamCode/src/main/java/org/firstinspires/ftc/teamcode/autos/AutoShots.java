@@ -10,18 +10,18 @@ import com.acmerobotics.dashboard.config.Config;
  *  Every auto that starts on the same spot shoots the same way, so tune a spot ONCE here.
  *  Live-editable in FTC Dashboard → "Auto Shots". Copy good values back into this file.
  *
- *   • PRESET_ROW   which TeleOp dpad preset to shoot with (ShooterConstants.PRESETS) —
- *                  turret angle + hood + RPM, exactly the same as pressing that dpad button:
- *                  0 = DOWN (turret 0)   1 = LEFT (turret -43, RIGHT)   2 = UP (turret 0)   3 = RIGHT (turret +43, LEFT)
+ *   • PRESET_ROW   which TeleOp preset to shoot with (ShooterConstants.PRESETS) —
+ *                  turret angle + hood + RPM, exactly the same as pressing that button:
+ *                  0 = dpad DOWN (turret 0)   1 = RIGHT BUMPER (turret -44, right)   2 = dpad UP (turret 0)   3 = LEFT BUMPER (turret +44, left)
  *  To change an auto's shot, tune the preset itself in ShooterConstants (TeleOp uses it too).
  */
 @Config("Auto Shots")
 public class AutoShots {
 
-    // FAR corner — start (8, 10) facing 0°. Turret turns LEFT: dpad RIGHT preset.
+    // FAR corner — start (8, 10) facing 0°. Turret turns LEFT: LEFT BUMPER preset.
     public static int FAR_PRESET_ROW = 3;
 
-    // CLOSE corner — start (8, 133.5) facing 0°. Turret turns RIGHT: dpad LEFT preset.
+    // CLOSE corner — start (8, 133.5) facing 0°. Turret turns RIGHT: RIGHT BUMPER preset.
     public static int CLOSE_PRESET_ROW = 1;
 
     // STRAIGHT — start (57.5, 8) facing 90° (up the field). Turret forward: dpad UP preset.

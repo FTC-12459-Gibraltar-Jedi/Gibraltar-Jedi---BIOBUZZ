@@ -59,10 +59,15 @@ import java.util.Locale;
  *   Left trigger ..... Hold for AUTO AIM (turret, hood, and RPM follow the robot; flywheel spins)
  *   Right stick X .... Manual turret (left / right)
  *   Left stick Y ..... Manual hood (up / down)
- *   Bumpers R / L .... +/- RPM
- *   Dpad ............. Load a preset (turret + hood + RPM):  down / left / up / right
- *   Y + dpad ......... SAVE what you're aiming at now into that preset (until reboot —
- *                      copy the PRESET line from telemetry into ShooterConstants to keep it)
+ *   Stick clicks ..... Right stick click +RPM, left stick click -RPM
+ *   Presets (turret + hood + RPM):
+ *     Dpad down / up . close / far (turret forward)
+ *     Left bumper .... turret LEFT (+44°)      Right bumper ... turret RIGHT (-44°)
+ *     Dpad left ...... LB shot on the BACK of the left side (+136°), same hood + RPM as LB
+ *     Dpad right ..... RB shot on the BACK of the right side (-136°), same hood + RPM as RB
+ *   Y + dpad down/up or Y + bumper ... SAVE what you're aiming at now into that preset (until
+ *                      reboot — copy the PRESET line from telemetry into ShooterConstants to keep it).
+ *                      Dpad left/right aren't saved: they always follow their bumper preset.
  *   X ................ Turret forward reset (point turret STRAIGHT FORWARD first)
  *   Back ............. Hood load mode on/off (hood swap; flywheel forced off)
  *   A (hold) ......... Manual transfer FORWARD (toward the shooter) — ball stop opens too
@@ -280,12 +285,22 @@ public class Jedi_Tele extends OpMode {
         goalDistance = Shooter.distanceToGoal(robotPose, goal);
         autoAim = gamepad2.left_trigger > TRIGGER_THRESHOLD;
 
-        // ---- dpad: load a preset — or, while Y is held, SAVE the current aim into it ----
+        // ---- presets: dpad down/up + bumpers load one — or, while Y is held, SAVE the current aim ----
         int row = -1;
-        if (gamepad2.dpadDownWasPressed()) row = 0;   // close
-        if (gamepad2.dpadLeftWasPressed()) row = 1;   // middle
-        if (gamepad2.dpadUpWasPressed())   row = 2;   // far
-        if (gamepad2.dpadRightWasPressed()) row = 3;  // extra
+        if (gamepad2.dpadDownWasPressed())    row = 0;   // close
+        if (gamepad2.rightBumperWasPressed()) row = 1;   // turret RIGHT
+        if (gamepad2.dpadUpWasPressed())      row = 2;   // far
+        if (gamepad2.leftBumperWasPressed())  row = 3;   // turret LEFT
+        // dpad left/right: the LB / RB shot with the turret swung to the BACK of the same side
+        // (180 - angle: 44° → 136°), same hood + RPM. Not saved with Y: they follow the bumper presets.
+        if (gamepad2.dpadLeftWasPressed()) {
+            shooter.applyPresetBackSide(3);
+            presetStatus = "loaded DPAD LEFT (LB shot, back side)";
+        }
+        if (gamepad2.dpadRightWasPressed()) {
+            shooter.applyPresetBackSide(1);
+            presetStatus = "loaded DPAD RIGHT (RB shot, back side)";
+        }
         if (row >= 0) {
             if (gamepad2.y) {
                 shooter.savePreset(row);
@@ -305,8 +320,8 @@ public class Jedi_Tele extends OpMode {
             // deadzone: a stick resting slightly off-center would otherwise creep the turret/hood
             shooter.adjustYaw(-deadzone(gamepad2.right_stick_x) * YAW_STICK_SPEED);   // right stick: turret
             shooter.adjustPitch(-deadzone(gamepad2.left_stick_y) * PITCH_STICK_SPEED); // left stick: hood
-            if (gamepad2.rightBumperWasPressed()) shooter.adjustRpm(RPM_STEP);
-            if (gamepad2.leftBumperWasPressed())  shooter.adjustRpm(-RPM_STEP);
+            if (gamepad2.rightStickButtonWasPressed()) shooter.adjustRpm(RPM_STEP);    // click right stick: +RPM
+            if (gamepad2.leftStickButtonWasPressed())  shooter.adjustRpm(-RPM_STEP);   // click left stick: -RPM
         }
     }
 
@@ -523,7 +538,7 @@ public class Jedi_Tele extends OpMode {
         }
     }
 
-    private static final String[] PRESET_NAMES = { "DOWN", "LEFT", "UP", "RIGHT" };
+    private static final String[] PRESET_NAMES = { "DPAD DOWN", "RB (right)", "DPAD UP", "LB (left)" };
 
     private static double deadzone(double stick) {
         return Math.abs(stick) < STICK_DEADZONE ? 0 : stick;

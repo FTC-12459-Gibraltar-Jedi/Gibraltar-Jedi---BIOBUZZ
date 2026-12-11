@@ -216,6 +216,14 @@ public class Shooter {
         targetRpm = preset[2];
     }
 
+    // Same as applyPreset, but the turret swings to the BACK of the same side:
+    // angle 180 - |preset angle| with the same sign (44° → 136°, -44° → -136°). Hood + RPM unchanged.
+    public void applyPresetBackSide(int row) {
+        applyPreset(row);
+        double deg = ShooterConstants.PRESETS[row][0];
+        turretTargetDeg = Math.copySign(180 - Math.abs(deg), deg);
+    }
+
     // Sets turret angle, hood, and RPM directly (used by autos with a fixed shot).
     public void setShot(double turretDeg, double hoodPitch, double rpm) {
         turretTargetDeg = turretDeg;

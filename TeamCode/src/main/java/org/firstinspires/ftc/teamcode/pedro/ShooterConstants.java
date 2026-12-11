@@ -16,19 +16,21 @@ import com.acmerobotics.dashboard.config.Config;
 @Config("Shooter")
 public class ShooterConstants {
 
-    //==[PRESETS — GAMEPAD 2 DPAD]==================================================================
+    //==[PRESETS — GAMEPAD 2 DPAD DOWN/UP + BUMPERS]================================================
     // Each row:  { turret angle (degrees, 0 = forward, + = left),  hood pitch,  flywheel RPM }
-    //  • DOWN = row 0    LEFT = row 1    UP = row 2    RIGHT = row 3
-    //  • To tune: load a preset, aim with the sticks / bumpers until it scores, then HOLD Y + that
-    //    dpad button to save it until reboot. Copy the PRESET line from telemetry into here to keep it.
+    //  • dpad DOWN = row 0    RIGHT BUMPER = row 1    dpad UP = row 2    LEFT BUMPER = row 3
+    //  • dpad LEFT / RIGHT reuse rows 3 / 1 with the turret swung to the back of the same side
+    //    (180 - angle: 44° → 136°), same hood + RPM — nothing extra to tune for them.
+    //  • To tune: load a preset, aim with the sticks until it scores, then HOLD Y + that
+    //    button to save it until reboot. Copy the PRESET line from telemetry into here to keep it.
     //  • These values are what the robot uses (the saved-presets file is turned off in PresetStorage).
 
     public static double[][] PRESETS = {
             //  turret°   pitch   RPM
-            {     0,      0.05,   2600 },   // row 0 — DOWN  (close)
-            {   -43,      0.35,   3550 },   // row 1 — LEFT  (middle)
-            {     0,      0.31,   3400 },   // row 2 — UP    (far)
-            {    43,      0.35,   3550 },   // row 3 — RIGHT (extra — save your own)
+            {     0,      0.05,   2600 },   // row 0 — dpad DOWN     (close)
+            {   -44,      0.35,   3550 },   // row 1 — RIGHT BUMPER  (turret right)   back side = dpad RIGHT
+            {     0,      0.31,   3300 },   // row 2 — dpad UP       (far)
+            {    44,      0.35,   3550 },   // row 3 — LEFT BUMPER   (turret left)    back side = dpad LEFT
     };
 
 
