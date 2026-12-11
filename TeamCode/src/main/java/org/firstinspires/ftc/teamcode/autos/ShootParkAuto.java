@@ -96,7 +96,8 @@ public abstract class ShootParkAuto extends OpMode {
     private final Timing timing;
     private final Pose startPose;       // already rotated for blue
     private final Leg[] legs;           // red side
-    private final boolean cornerTip;    // 8 Ball Tip: shoot, intake into the corner, shoot again, park
+    protected enum Mode { NORMAL, TIP, FLOWER }
+    private final Mode mode;            // TIP = 8 Ball Tip, FLOWER = 8 Ball Flower (see their routines)
 
     protected ShootParkAuto(String name, boolean blueAlliance, Spot spot, Timing timing,
                             Pose redStart, Leg... legs) {
@@ -106,7 +107,7 @@ public abstract class ShootParkAuto extends OpMode {
         this.timing = timing;
         this.startPose = FieldConstants.forAlliance(redStart, blueAlliance);
         this.legs = legs;
-        this.cornerTip = false;
+        this.mode = Mode.NORMAL;
     }
 
     // 8 BALL TIP: legs[0] = drive into the corner (intake on, slow), the rest = drive to park
@@ -119,7 +120,18 @@ public abstract class ShootParkAuto extends OpMode {
         this.legs = new Leg[parkLegs.length + 1];
         this.legs[0] = cornerLeg;
         System.arraycopy(parkLegs, 0, this.legs, 1, parkLegs.length);
-        this.cornerTip = true;
+        this.mode = Mode.TIP;
+    }
+
+    // 8 BALL FLOWER: legs = forward, over, INTO the flower, BACK out, into the corner, park
+    protected ShootParkAuto(String name, boolean blueAlliance, Mode mode, Pose redStart, Leg... legs) {
+        this.name = name;
+        this.blueAlliance = blueAlliance;
+        this.spot = Spot.STRAIGHT;
+        this.timing = Timing.NOW;
+        this.startPose = FieldConstants.forAlliance(redStart, blueAlliance);
+        this.legs = legs;
+        this.mode = mode;
     }
 
 
@@ -277,7 +289,8 @@ public abstract class ShootParkAuto extends OpMode {
     //==[ROUTINE]===================================================================================
 
     private Command autoRoutine() {
-        if (cornerTip) return tipRoutine();
+        if (mode == Mode.TIP) return tipRoutine();
+        if (mode == Mode.FLOWER) return flowerRoutine();
         double shootAt = timing == Timing.WAIT_TO_SHOOT ? AutoShots.WAIT_TO_SHOOT_AT_SEC : 0;
         double driveAt = timing == Timing.WAIT_TO_MOVE ? AutoShots.WAIT_TO_MOVE_AT_SEC : 0;
 
@@ -324,13 +337,7 @@ public abstract class ShootParkAuto extends OpMode {
                 shooter.spinUp(),
                 shootVolley(),
 
-                // ---- 1b. back any leftover ball off the stop: stop OPEN + transfer REVERSE ----
-                instant(() -> status = "backing balls off the stop"),
-                transfer.openStopCommand(),
-                instant(transfer::unjam),
-                waitMs(AutoShots.TIP_BACKOUT_SEC * 1000),
-                transfer.stopCommand(),
-                transfer.closeStopCommand(),
+                backOffStop(),
 
                 // ---- 2. into the corner, slow, intaking ----
                 instant(() -> {
@@ -356,6 +363,88 @@ public abstract class ShootParkAuto extends OpMode {
                 parkDrive(corner, toPark),
                 instant(() -> status = "PARKED")
         );
+    }
+
+    // 8 BALL FLOWER (all numbers in AutoShots → FLOWER_...):
+    //  1. Straight preset (dpad UP, turret forward) → shoot → back balls off the stop
+    //  2. drive forward, then over to the flower (normal speed, rounded corner)
+    //  3. ramp DOWN, intake on, drive INTO the flower very slowly, sit FLOWER_SIT_SEC
+    //  4. back out slowly, intake off, ramp UP
+    //  5. into the corner (RIGHT BUMPER preset aims + spins up on the way) → shoot → park
+    private Command flowerRoutine() {
+        Pose[] at = legEnds();
+        return sequential(
+                // ---- 1. first volley ----
+                instant(() -> shooter.applyPreset(AutoShots.STRAIGHT_PRESET_ROW)),
+                shooter.spinUp(),
+                shootVolley(),
+                backOffStop(),
+
+                // ---- 2. forward, then over to the flower ----
+                instant(() -> status = "driving to the flower"),
+                parkDrive(startPose, new Leg[]{ legs[0], legs[1] }),
+
+                // ---- 3. ramp down, creep into the flower with the intake on, sit ----
+                instant(() -> { status = "ramp DOWN"; ramp.down(); }),
+                waitMs(AutoShots.FLOWER_RAMP_MOVE_SEC * 1000),
+                instant(() -> {
+                    status = "into the flower (intaking)";
+                    intaking = true;
+                    Constants.foresightConfig.maxPathSpeed.set(AutoShots.FLOWER_IN_SPEED);
+                }),
+                parkDrive(at[1], new Leg[]{ legs[2] }),
+                instant(() -> status = "in the flower — collecting"),
+                waitMs(AutoShots.FLOWER_SIT_SEC * 1000),
+
+                // ---- 4. back out slowly, then intake off + ramp up ----
+                instant(() -> {
+                    status = "backing out of the flower";
+                    Constants.foresightConfig.maxPathSpeed.set(AutoShots.FLOWER_BACK_SPEED);
+                }),
+                parkDrive(at[2], new Leg[]{ legs[3] }),
+                instant(() -> {
+                    org.firstinspires.ftc.teamcode.pedro.PathBraking.apply();   // normal speed again
+                    intaking = false;
+                    intake.setPower(0);
+                    transfer.stop();
+                    ramp.up();
+                }),
+
+                // ---- 5. into the corner, shoot (RIGHT BUMPER preset), park ----
+                instant(() -> {
+                    status = "driving to the corner";
+                    shooter.applyPreset(AutoShots.CLOSE_PRESET_ROW);   // RIGHT BUMPER, same as the Close autos
+                }),
+                shooter.spinUp(),
+                parkDrive(at[3], new Leg[]{ legs[4] }),
+                shootVolley(AutoShots.TIP_CORNER_FIRE_SEC),
+                instant(() -> status = "driving to park"),
+                parkDrive(at[4], java.util.Arrays.copyOfRange(legs, 5, legs.length)),
+                instant(() -> status = "PARKED")
+        );
+    }
+
+    // where each leg ENDS (this alliance), with the heading the robot has there
+    private Pose[] legEnds() {
+        Pose[] out = new Pose[legs.length];
+        Pose from = startPose;
+        for (int i = 0; i < legs.length; i++) {
+            Pose to = sidePose(legs[i].x, legs[i].y);
+            out[i] = new Pose(to.x(), to.y(), legEndHeading(legs[i], from, to));
+            from = to;
+        }
+        return out;
+    }
+
+    // after a shot, before intaking: stop OPEN + transfer REVERSE briefly so no ball jams at the stop
+    private Command backOffStop() {
+        return sequential(
+                instant(() -> status = "backing balls off the stop"),
+                transfer.openStopCommand(),
+                instant(transfer::unjam),
+                waitMs(AutoShots.TIP_BACKOUT_SEC * 1000),
+                transfer.stopCommand(),
+                transfer.closeStopCommand());
     }
 
     // wait for the flywheel, settle, then OPEN → FIRE → UNJAM (reverse) → CLEAR → close
@@ -404,6 +493,7 @@ public abstract class ShootParkAuto extends OpMode {
     private Transfer transfer;
     private AllianceLight allianceLight;
     private BallSensor ballSensor;
+    private Ramp ramp;
     private boolean intaking = false;   // 8 Ball Tip: intake on, transfer stages balls up to the sensor
 
     private final ElapsedTime autoTimer = new ElapsedTime();   // time since START
@@ -469,7 +559,7 @@ public abstract class ShootParkAuto extends OpMode {
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
         ballSensor = new BallSensor(hardwareMap);
-        new Ramp(hardwareMap);   // holds the flower ramp UP for the whole auto (servos stay powered)
+        ramp = new Ramp(hardwareMap);   // ramp UP (servos stay powered); only the Flower auto folds it down
 
         // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
         shooter.zeroTurret();

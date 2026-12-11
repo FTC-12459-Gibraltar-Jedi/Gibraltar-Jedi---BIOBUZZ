@@ -60,4 +60,14 @@ public final class AutoPaths {
             tangent(25, 94),            // up the field
             reverse(12, 94),            // back into the RIGHT park (same spot as the others)
     };
+
+    // STRAIGHT 8 BALL FLOWER — start (58.5, 133.5) facing 270° (down the field). From "Straight 8 ball tip flower.pp.json".
+    public static final ShootParkAuto.Leg[] FLOWER_PARK_LEFT = {
+            linear(58.5, 119, 270, 270),   // forward off the wall
+            tangent(46.5, 119),            // over, in front of the flower
+            tangent(46.5, 126.5),          // INTO the flower (ramp down, intake on, very slow)
+            reverse(46.5, 119),            // back out (slow), then ramp up
+            constant(8, 133.5, 0),         // into the corner — shoot (RIGHT BUMPER preset)
+            constant(12, 120, 0),          // LEFT park (same spot as Close)
+    };
 }

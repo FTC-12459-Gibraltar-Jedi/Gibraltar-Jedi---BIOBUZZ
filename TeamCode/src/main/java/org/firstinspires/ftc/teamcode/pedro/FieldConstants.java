@@ -87,6 +87,7 @@ public class FieldConstants {
     public static final Pose RED_FAR_START   = new Pose(8, 10, Math.toRadians(0));
     public static final Pose RED_CLOSE_START = new Pose(8, 133.5, Math.toRadians(0));
     public static final Pose RED_STRAIGHT_START = new Pose(57.5, 8, Math.toRadians(90));   // on the audience wall, facing up the field
+    public static final Pose RED_FLOWER_START = new Pose(58.5, 133.5, Math.toRadians(270));   // 8 Ball Flower: scoring-side wall, facing DOWN the field
     public static final Pose RED_TIP_START = new Pose(56, 8, Math.toRadians(180));         // 8 Ball Tip: audience wall, FACING THE CORNER (intake first)
 
     //==[AUTO PARK SPOTS — RED (blue = redToBlue of these)]========================================
