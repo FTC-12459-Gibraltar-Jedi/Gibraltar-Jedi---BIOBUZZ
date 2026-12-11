@@ -46,8 +46,8 @@ public final class AutoPaths {
     // "Straight Shoot and Park Right.pp.json"
     public static final ShootParkAuto.Leg[] STRAIGHT_PARK_RIGHT = {
             linear(57.5, 25, 90, 90),   // off the audience wall
-            tangent(35, 25),            // over toward our wall
-            tangent(35, 105),           // up the field
-            reverse(12, 105),           // back into the park at y 105 (ends facing 0°)
+            tangent(30, 25),            // over toward our wall
+            tangent(30, 94),            // up the field
+            reverse(12, 94),            // back into the RIGHT park, same spot as Far Park Right (ends facing 0°)
     };
 }
