@@ -27,9 +27,9 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config("Path Braking")
 public class PathBraking {
-    public static double BRAKE_AGGRESSION = 1.5;      // >1 = brake earlier. ~8" overshoot ≈ 1.4-1.5
-    public static double MAX_PATH_SPEED = 0.7;        // fraction 0-1, 0 = no limit
-    public static double MAX_BRAKING_POWER = 0.2;     // Pedro's default (0.3 didn't help + hurt path tracking)
+    public static double BRAKE_AGGRESSION = 1.0;      // Pedro default. >1 = brake earlier (try 1.3 if it overshoots)
+    public static double MAX_PATH_SPEED = 0;          // fraction 0-1, 0 = no limit
+    public static double MAX_BRAKING_POWER = 0.2;     // Pedro's default
 
     // Copies the values above into Pedro's follower config. Pedro reads these live while following,
     // so calling this every INIT loop makes Dashboard / gamepad changes apply right away.
