@@ -32,7 +32,8 @@ public class Tuning {
 
     @Tuner
     public static Procedure pinpointTuner() {
-        return new PinpointTuner();
+        // drivetrain lets it find the pod offsets automatically by spinning the robot in place
+        return new PinpointTuner(hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig));
     }
 
     // Foresight (the path follower): AutoTune at http://192.168.43.1:10158 → "Foresight Procedure".
