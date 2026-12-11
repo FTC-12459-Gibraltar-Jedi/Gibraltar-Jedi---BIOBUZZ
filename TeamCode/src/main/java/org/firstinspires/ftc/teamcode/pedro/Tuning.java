@@ -20,7 +20,14 @@ public class Tuning {
 
     @Tuner
     public static Procedure tests() {
-        return new Tests(hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig), null, null);
+        // drivetrain + localizer + follower algorithm, so every test works (Odometry, Line, Hold, ...)
+        return new Tests(
+                hardwareMap -> new Mecanum(hardwareMap, Constants.drivetrainConfig),
+                hardwareMap -> new PinpointLocalizer(hardwareMap, Constants.localizerConfig),
+                () -> {
+                    PathBraking.apply();
+                    return new com.pedropathing.algorithm.Foresight(Constants.foresightConfig);
+                });
     }
 
     @Tuner
