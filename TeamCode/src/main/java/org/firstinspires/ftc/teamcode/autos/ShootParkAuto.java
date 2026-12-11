@@ -305,7 +305,8 @@ public abstract class ShootParkAuto extends OpMode {
     }
 
     // 8 BALL TIP (all numbers in AutoShots → TIP_...):
-    //  1. turret TIP_FIRST_TURRET_DEG (90° right), hood + RPM of the Straight preset → shoot
+    //  1. turret TIP_FIRST_TURRET_DEG (90° right), hood + RPM of the Straight preset → shoot,
+    //     then TIP_BACKOUT_SEC with the stop open + transfer reversed so no ball jams at the stop
     //  2. drive into the corner at TIP_CORNER_SPEED with the intake running
     //  3. sit in the corner TIP_CORNER_WAIT_SEC (intake still running), turret swings to the
     //     dpad RIGHT angle (back side of the RIGHT BUMPER preset) and the flywheel spins up
@@ -322,6 +323,14 @@ public abstract class ShootParkAuto extends OpMode {
                 }),
                 shooter.spinUp(),
                 shootVolley(),
+
+                // ---- 1b. back any leftover ball off the stop: stop OPEN + transfer REVERSE ----
+                instant(() -> status = "backing balls off the stop"),
+                transfer.openStopCommand(),
+                instant(transfer::unjam),
+                waitMs(AutoShots.TIP_BACKOUT_SEC * 1000),
+                transfer.stopCommand(),
+                transfer.closeStopCommand(),
 
                 // ---- 2. into the corner, slow, intaking ----
                 instant(() -> {
