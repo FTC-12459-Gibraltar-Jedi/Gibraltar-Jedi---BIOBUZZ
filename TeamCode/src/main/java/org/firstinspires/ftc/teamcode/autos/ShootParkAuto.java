@@ -294,7 +294,7 @@ public abstract class ShootParkAuto extends OpMode {
     private void updateMeasuring() {
         if (measLeg < 0) return;
         legPast[measLeg] = Math.max(legPast[measLeg], alongLeg());
-        legTopSpeed[measLeg] = Math.max(legTopSpeed[measLeg], Math.abs(follower.tangentialVelocity()));
+        legTopSpeed[measLeg] = Math.max(legTopSpeed[measLeg], follower.velocity().toVector2D().magnitude());
         telemetry.addLine();
         telemetry.addLine("──── OVERSHOOT PER LEG (+ = past the point, inches) ────");
         for (int i = 0; i < legPast.length; i++) {
