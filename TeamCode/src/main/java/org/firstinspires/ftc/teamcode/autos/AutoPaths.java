@@ -52,7 +52,7 @@ public final class AutoPaths {
             reverse(12, 94),            // back into the RIGHT park, same spot as Far Park Right (ends facing 0°)
     };
 
-    // STRAIGHT 8 BALL TIP — start (56, 8) facing 90°. From "Straight 8 Ball Tip.pp.json".
+    // STRAIGHT 8 BALL TIP — start (56, 8) facing 180° (toward the corner). From "Straight 8 Ball Tip.pp.json".
     public static final ShootParkAuto.Leg TIP_INTO_CORNER =
             linear(8, 8, 180, 180);     // into the corner, intake first (driven slow, intake on)
     public static final ShootParkAuto.Leg[] TIP_PARK_RIGHT = {
