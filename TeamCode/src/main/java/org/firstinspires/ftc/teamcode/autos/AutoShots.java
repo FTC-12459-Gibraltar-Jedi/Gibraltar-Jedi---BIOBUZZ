@@ -40,8 +40,13 @@ public class AutoShots {
     public static double WAIT_TO_SHOOT_AT_SEC = 18;   // "Wait + Shoot" autos: shoot at this time
     public static double WAIT_TO_MOVE_AT_SEC = 20;    // "Wait to Move" autos: start driving at this time
 
-    // driving to park: turn in place to each leg's heading BEFORE driving it (more accurate than
-    // turning while driving). false = old behavior.
+    // driving to park: ROUND each corner into a curve this many inches before/after the point, so
+    // the whole park is ONE smooth drive with no stops (only stops at the end).
+    // 0 = old behavior: stop at every point (and turn in place first if TURN_BEFORE_LEG).
+    // Bigger = smoother/faster but cuts the corner more. Auto-shrinks on short legs.
+    public static double CORNER_ROUND_IN = 8;
+
+    // only used when CORNER_ROUND_IN = 0: turn in place to each leg's heading BEFORE driving it
     public static boolean TURN_BEFORE_LEG = true;
     public static double TURN_TOLERANCE_DEG = 3;      // turn counts as done within this many degrees
     public static double TURN_TIMEOUT_MS = 1500;      // drive on anyway after this long

@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.autos;
 
+import static com.pedropathing.api.Paths.curve;
 import static com.pedropathing.api.Paths.line;
+import static com.pedropathing.api.Paths.path;
 import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.commands.Commands.instant;
 import static com.pedropathing.ivy.commands.Commands.waitMs;
@@ -115,10 +117,11 @@ public abstract class ShootParkAuto extends OpMode {
         return Math.toRadians(blueAlliance ? redDeg + 180 : redDeg);
     }
 
-    // Each leg is its own follow, so the robot comes to a full stop at every corner.
-    // Before a leg that needs a different heading, the robot first TURNS IN PLACE to that heading,
-    // so every leg is a plain straight drive (turning while driving a short leg made it overshoot).
+    // CORNER_ROUND_IN > 0: one smooth drive with rounded corners (see roundedPark).
+    // CORNER_ROUND_IN = 0: each leg is its own follow, so the robot comes to a full stop at every
+    // corner. Before a leg that needs a different heading, it first TURNS IN PLACE to that heading.
     private Command parkDrive() {
+        if (AutoShots.CORNER_ROUND_IN > 0 && legs.length > 1) return roundedPark();
         Path[] paths = parkLegs();
         java.util.List<Command> steps = new java.util.ArrayList<>();
         Pose from = startPose;
@@ -171,6 +174,68 @@ public abstract class ShootParkAuto extends OpMode {
     }
     private static double angleDiff(double a, double b) {
         return Math.atan2(Math.sin(a - b), Math.cos(a - b));   // a - b, wrapped to -180..180
+    }
+
+    // ROUNDED CORNERS: every corner point becomes a curve that starts CORNER_ROUND_IN before the
+    // corner and ends CORNER_ROUND_IN after it (the corner point is the curve's control point).
+    // The straight parts keep each leg's heading setting; on a curve the heading turns smoothly
+    // from the last leg's heading to the next leg's. All of it is ONE path, so the robot only
+    // brakes and stops at the final park point. The start and park points are exactly as drawn.
+    private Command roundedPark() {
+        int n = legs.length;
+        Pose[] pts = new Pose[n + 1];                     // start + each leg's end point
+        pts[0] = startPose;
+        for (int i = 0; i < n; i++) pts[i + 1] = sidePose(legs[i].x, legs[i].y);
+
+        // how far each corner is rounded: never more than half of either leg it touches
+        double[] cut = new double[n + 1];                 // cut[i] = rounding at point i (0 at the ends)
+        for (int i = 1; i < n; i++) {
+            double in = dist(pts[i - 1], pts[i]), out = dist(pts[i], pts[i + 1]);
+            cut[i] = Math.min(AutoShots.CORNER_ROUND_IN, Math.min(in, out) / 2);
+        }
+
+        java.util.List<Path> pieces = new java.util.ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            Leg leg = legs[i];
+            Pose a = pts[i], b = pts[i + 1];
+            Pose segStart = toward(a, b, cut[i]);         // straight part, trimmed for the corners
+            Pose segEnd = toward(b, a, cut[i + 1]);
+            if (dist(segStart, segEnd) > 0.5) {
+                Path p = line(segStart, segEnd);
+                switch (leg.heading) {
+                    case "linear":   p = p.linear(sideHeading(leg.startDeg), sideHeading(leg.endDeg)); break;
+                    case "constant": p = p.constant(sideHeading(leg.endDeg)); break;
+                    case "reverse":  p = p.reverseTangent(); break;
+                    default:         p = p.tangent(); break;
+                }
+                pieces.add(p);
+            }
+            if (i < n - 1 && cut[i + 1] > 0) {            // the rounded corner at point i+1
+                Pose c = pts[i + 1];
+                double hIn = legEndHeading(leg, a, c);
+                double hOut = legStartHeading(legs[i + 1], c, pts[i + 2]);
+                pieces.add(curve(segEnd, c, toward(c, pts[i + 2], cut[i + 1]))
+                        .linear(hIn, hIn + angleDiff(hOut, hIn)));   // shortest way round
+            }
+        }
+        Path whole = path(pieces.toArray(new Path[0]));
+
+        final Pose lastFrom = pts[n - 1], end = pts[n];
+        return sequential(
+                instant(() -> {
+                    status = "driving to park (rounded corners)";
+                    startMeasuring(0, 1, lastFrom, end);   // overshoot = along the LAST leg
+                }),
+                follow(follower, whole));
+    }
+
+    private static double dist(Pose a, Pose b) { return Math.hypot(b.x() - a.x(), b.y() - a.y()); }
+
+    // the point `d` inches from a toward b
+    private static Pose toward(Pose a, Pose b, double d) {
+        double len = dist(a, b);
+        if (len < 1e-6) return new Pose(a.x(), a.y(), 0);
+        return new Pose(a.x() + (b.x() - a.x()) * d / len, a.y() + (b.y() - a.y()) * d / len, 0);
     }
 
     private Path[] parkLegs() {
@@ -300,8 +365,8 @@ public abstract class ShootParkAuto extends OpMode {
         for (int i = 0; i < legPast.length; i++) {
             if (Double.isNaN(legPast[i])) continue;
             double settled = i == measLeg ? alongLeg() : legSettled[i];
-            telemetry.addLine(String.format(Locale.US, "Leg %d:  max past %+.1f   settled %+.1f   top speed %.0f in/s",
-                    i + 1, Math.max(0, legPast[i]), settled, legTopSpeed[i]));
+            telemetry.addLine(String.format(Locale.US, "%s:  max past %+.1f   settled %+.1f   top speed %.0f in/s",
+                    legPast.length == 1 ? "Park" : "Leg " + (i + 1), Math.max(0, legPast[i]), settled, legTopSpeed[i]));
         }
     }
 
