@@ -341,8 +341,8 @@ public abstract class ShootParkAuto extends OpMode {
                 waitMs(AutoShots.TIP_CORNER_WAIT_SEC * 1000),
                 instant(() -> intaking = false),
 
-                // ---- 4. second volley, then park ----
-                shootVolley(),
+                // ---- 4. second volley (fires longer: more balls), then park ----
+                shootVolley(AutoShots.TIP_CORNER_FIRE_SEC),
                 instant(() -> status = "driving to park"),
                 parkDrive(corner, toPark),
                 instant(() -> status = "PARKED")
@@ -350,7 +350,9 @@ public abstract class ShootParkAuto extends OpMode {
     }
 
     // wait for the flywheel, settle, then OPEN → FIRE → UNJAM (reverse) → CLEAR → close
-    private Command shootVolley() {
+    private Command shootVolley() { return shootVolley(AutoShots.FIRE_SEC); }
+
+    private Command shootVolley(double fireSec) {
         return sequential(
                 instant(() -> status = "spinning up"),
                 shooter.waitForSpeed().raceWith(waitMs(AutoShots.SPIN_UP_TIMEOUT_MS)),
@@ -361,7 +363,7 @@ public abstract class ShootParkAuto extends OpMode {
                 waitMs(Transfer.STOP_OPEN_SEC * 1000),
                 intake.feed(),
                 transfer.feedCommand(),
-                waitMs(AutoShots.FIRE_SEC * 1000),
+                waitMs(fireSec * 1000),
                 instant(() -> status = "UNJAM (reverse)"),
                 intake.stop(),                                  // UNJAM: reverse to free a stuck ball
                 instant(transfer::unjam),

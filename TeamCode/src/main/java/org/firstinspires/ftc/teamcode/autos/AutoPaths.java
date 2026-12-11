@@ -54,7 +54,7 @@ public final class AutoPaths {
 
     // STRAIGHT 8 BALL TIP — start (56, 8) facing 180° (toward the corner). From "Straight 8 Ball Tip.pp.json".
     public static final ShootParkAuto.Leg TIP_INTO_CORNER =
-            linear(8, 8, 180, 180);     // into the corner, intake first (driven slow, intake on)
+            linear(7, 8, 180, 180);     // into the corner, intake first (driven slow, intake on)
     public static final ShootParkAuto.Leg[] TIP_PARK_RIGHT = {
             constant(25, 25, 180),      // back out of the corner
             tangent(25, 94),            // up the field
