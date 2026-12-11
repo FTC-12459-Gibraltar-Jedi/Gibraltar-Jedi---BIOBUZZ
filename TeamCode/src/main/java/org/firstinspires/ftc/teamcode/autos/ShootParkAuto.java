@@ -137,7 +137,12 @@ public abstract class ShootParkAuto extends OpMode {
                                 < Math.toRadians(AutoShots.TURN_TOLERANCE_DEG))
                         .raceWith(waitMs(AutoShots.TURN_TIMEOUT_MS)));
             }
-            steps.add(instant(() -> status = "driving to park (leg " + legNum + "/" + paths.length + ")"));
+            final int legIndex = i;
+            final Pose legFrom = from, legTo = to;
+            steps.add(instant(() -> {
+                status = "driving to park (leg " + legNum + "/" + paths.length + ")";
+                startMeasuring(legIndex, paths.length, legFrom, legTo);
+            }));
             steps.add(follow(follower, paths[i]));
             heading = legEndHeading(legs[i], from, to);
             from = to;
@@ -260,6 +265,46 @@ public abstract class ShootParkAuto extends OpMode {
     private boolean started = false;
     private String status = "shooting";
 
+    //==[OVERSHOOT MEASUREMENT — shown on telemetry after each leg]=================================
+    // For each leg: how far PAST its end point the robot went (along the leg), where it settled,
+    // and its top speed. Positive = past the point, negative = short of it.
+    private double[] legPast, legSettled, legTopSpeed;
+    private Pose measFrom, measTo;
+    private int measLeg = -1;
+
+    private void startMeasuring(int leg, int count, Pose from, Pose to) {
+        if (legPast == null) {
+            legPast = new double[count]; legSettled = new double[count]; legTopSpeed = new double[count];
+            java.util.Arrays.fill(legPast, Double.NaN); java.util.Arrays.fill(legSettled, Double.NaN);
+        }
+        if (measLeg >= 0) legSettled[measLeg] = alongLeg();   // previous leg: where it ended up
+        measLeg = leg; measFrom = from; measTo = to;
+        legPast[leg] = Double.NEGATIVE_INFINITY;
+    }
+
+    // robot position along the current leg, measured from its END point (+ = past it)
+    private double alongLeg() {
+        double dx = measTo.x() - measFrom.x(), dy = measTo.y() - measFrom.y();
+        double len = Math.hypot(dx, dy);
+        if (len < 1e-6) return 0;
+        Pose p = follower.pose();
+        return ((p.x() - measTo.x()) * dx + (p.y() - measTo.y()) * dy) / len;
+    }
+
+    private void updateMeasuring() {
+        if (measLeg < 0) return;
+        legPast[measLeg] = Math.max(legPast[measLeg], alongLeg());
+        legTopSpeed[measLeg] = Math.max(legTopSpeed[measLeg], Math.abs(follower.tangentialVelocity()));
+        telemetry.addLine();
+        telemetry.addLine("──── OVERSHOOT PER LEG (+ = past the point, inches) ────");
+        for (int i = 0; i < legPast.length; i++) {
+            if (Double.isNaN(legPast[i])) continue;
+            double settled = i == measLeg ? alongLeg() : legSettled[i];
+            telemetry.addLine(String.format(Locale.US, "Leg %d:  max past %+.1f   settled %+.1f   top speed %.0f in/s",
+                    i + 1, Math.max(0, legPast[i]), settled, legTopSpeed[i]));
+        }
+    }
+
 
     // =============================================================================================
     //  OPMODE LIFECYCLE
@@ -328,6 +373,7 @@ public abstract class ShootParkAuto extends OpMode {
         if (shooter.getTurretFault() != null) {
             telemetry.addLine("⛔ TURRET SHUT OFF: " + shooter.getTurretFault());
         }
+        updateMeasuring();
     }
 
     @Override
