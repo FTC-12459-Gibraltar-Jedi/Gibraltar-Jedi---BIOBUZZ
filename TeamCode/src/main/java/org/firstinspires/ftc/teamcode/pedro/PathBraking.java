@@ -11,9 +11,12 @@ import com.acmerobotics.dashboard.config.Config;
  *  Live-editable in FTC Dashboard → "Path Braking". Changes apply the next time an OpMode INITs.
  *  Copy good values back into this file. Try ONE at a time, in this order:
  *
- *  1. BRAKE_AGGRESSION  (Pedro default 1.0)  How much overshoot is allowed when it commits to
- *                       braking. Below 1 biases it to UNDERSHOOT (brakes earlier).
- *                       Still overshoots → lower it (0.55, 0.5). Stops short of the end → raise it.
+ *  1. BRAKE_AGGRESSION  (Pedro default 1.0)  Checked in Pedro 3.0.1's code: the distance left is
+ *                       DIVIDED by this when deciding when to brake. So:
+ *                         ABOVE 1 → thinks it's closer than it is → brakes EARLIER (less overshoot)
+ *                         BELOW 1 → brakes LATER (more overshoot)
+ *                       (The docs page words this backwards in one spot — trust this.)
+ *                       Still overshoots → raise it (1.7, 2.0). Stops short / creeps in → lower it.
  *
  *  2. MAX_PATH_SPEED    (Pedro default: no limit)  Path top speed as a FRACTION of the robot's
  *                       max speed: 0.75 = 75%. 0 here = no limit. Slower = less to stop.
@@ -24,7 +27,7 @@ import com.acmerobotics.dashboard.config.Config;
  */
 @Config("Path Braking")
 public class PathBraking {
-    public static double BRAKE_AGGRESSION = 0.65;
+    public static double BRAKE_AGGRESSION = 1.5;      // >1 = brake earlier. ~8" overshoot ≈ 1.4-1.5
     public static double MAX_PATH_SPEED = 0;          // fraction 0-1, 0 = no limit
     public static double MAX_BRAKING_POWER = 0.2;     // Pedro's default
 }
