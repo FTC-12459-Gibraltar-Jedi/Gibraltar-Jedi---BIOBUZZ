@@ -39,4 +39,10 @@ public class AutoShots {
     // Close: shooting takes ~8 s after this, plus the short park — 18 leaves time to be parked by 30 s
     public static double WAIT_TO_SHOOT_AT_SEC = 18;   // "Wait + Shoot" autos: shoot at this time
     public static double WAIT_TO_MOVE_AT_SEC = 20;    // "Wait to Move" autos: start driving at this time
+
+    // driving to park: turn in place to each leg's heading BEFORE driving it (more accurate than
+    // turning while driving). false = old behavior.
+    public static boolean TURN_BEFORE_LEG = true;
+    public static double TURN_TOLERANCE_DEG = 3;      // turn counts as done within this many degrees
+    public static double TURN_TIMEOUT_MS = 1500;      // drive on anyway after this long
 }

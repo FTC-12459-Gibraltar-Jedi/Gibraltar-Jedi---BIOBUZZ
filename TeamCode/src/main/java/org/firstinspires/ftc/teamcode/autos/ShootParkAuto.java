@@ -115,18 +115,57 @@ public abstract class ShootParkAuto extends OpMode {
         return Math.toRadians(blueAlliance ? redDeg + 180 : redDeg);
     }
 
-    // each leg is its own follow, so the robot comes to a full stop at every corner before the
-    // next leg (chained into one path it carried its speed through the corners and overshot)
+    // Each leg is its own follow, so the robot comes to a full stop at every corner.
+    // Before a leg that needs a different heading, the robot first TURNS IN PLACE to that heading,
+    // so every leg is a plain straight drive (turning while driving a short leg made it overshoot).
     private Command parkDrive() {
         Path[] paths = parkLegs();
-        Command[] steps = new Command[paths.length];
+        java.util.List<Command> steps = new java.util.ArrayList<>();
+        Pose from = startPose;
+        double heading = startPose.heading();
         for (int i = 0; i < paths.length; i++) {
             final int legNum = i + 1;
-            steps[i] = sequential(
-                    instant(() -> status = "driving to park (leg " + legNum + "/" + paths.length + ")"),
-                    follow(follower, paths[i]));
+            Pose to = sidePose(legs[i].x, legs[i].y);
+            double legStart = legStartHeading(legs[i], from, to);
+            if (AutoShots.TURN_BEFORE_LEG && Math.abs(angleDiff(legStart, heading)) > Math.toRadians(5)) {
+                final Pose turnPose = new Pose(from.x(), from.y(), legStart);
+                steps.add(instant(() -> {
+                    status = "turning before leg " + legNum;
+                    follower.hold(turnPose);
+                }));
+                steps.add(waitUntil(() -> Math.abs(angleDiff(turnPose.heading(), follower.pose().heading()))
+                                < Math.toRadians(AutoShots.TURN_TOLERANCE_DEG))
+                        .raceWith(waitMs(AutoShots.TURN_TIMEOUT_MS)));
+            }
+            steps.add(instant(() -> status = "driving to park (leg " + legNum + "/" + paths.length + ")"));
+            steps.add(follow(follower, paths[i]));
+            heading = legEndHeading(legs[i], from, to);
+            from = to;
         }
-        return sequential(steps);
+        return sequential(steps.toArray(new Command[0]));
+    }
+
+    // heading (radians, this alliance) the robot must face at the START / END of a leg
+    private double legStartHeading(Leg leg, Pose from, Pose to) {
+        switch (leg.heading) {
+            case "linear":   return sideHeading(leg.startDeg);
+            case "constant": return sideHeading(leg.endDeg);
+            default:         return travelHeading(leg, from, to);
+        }
+    }
+    private double legEndHeading(Leg leg, Pose from, Pose to) {
+        switch (leg.heading) {
+            case "linear":
+            case "constant": return sideHeading(leg.endDeg);
+            default:         return travelHeading(leg, from, to);
+        }
+    }
+    private static double travelHeading(Leg leg, Pose from, Pose to) {
+        double dir = Math.atan2(to.y() - from.y(), to.x() - from.x());
+        return leg.heading.equals("reverse") ? dir + Math.PI : dir;
+    }
+    private static double angleDiff(double a, double b) {
+        return Math.atan2(Math.sin(a - b), Math.cos(a - b));   // a - b, wrapped to -180..180
     }
 
     private Path[] parkLegs() {
