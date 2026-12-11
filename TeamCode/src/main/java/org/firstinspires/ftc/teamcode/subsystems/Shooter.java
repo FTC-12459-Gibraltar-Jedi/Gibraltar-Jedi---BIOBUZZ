@@ -57,6 +57,7 @@ public class Shooter {
     // turret PID bookkeeping
     private double turretLastError = 0.0;
     private double turretPower = 0.0;
+    private double turretRampedOut = 0.0;   // last turret power before YAW_DIRECTION (for the ramp)
 
     // turret safety: cuts power if the encoder doesn't match what the motor is doing
     private final ElapsedTime turretCheckTimer = new ElapsedTime();
@@ -125,8 +126,18 @@ public class Shooter {
 
         // YAW_DIRECTION is applied to both the reading and the power, so flipping it only changes
         // which way is "left" — it can never make the turret run away by itself
-        turretPower = turretFault != null ? 0 : ShooterConstants.YAW_DIRECTION
-                * clamp(turretOut, -ShooterConstants.TURRET_MAX_POWER, ShooterConstants.TURRET_MAX_POWER);
+        turretOut = clamp(turretOut, -ShooterConstants.TURRET_MAX_POWER, ShooterConstants.TURRET_MAX_POWER);
+
+        // ramp: power can only change by TURRET_RAMP_PER_SEC each second, so big swings (like
+        // +136° → -136°) speed up and slow down gently instead of jolting the gears / set screws
+        if (ShooterConstants.TURRET_RAMP_PER_SEC > 0) {
+            double maxStep = ShooterConstants.TURRET_RAMP_PER_SEC * dt;
+            turretOut = clamp(turretOut, turretRampedOut - maxStep, turretRampedOut + maxStep);
+        }
+        if (turretFault != null) turretOut = 0;
+        turretRampedOut = turretOut;
+
+        turretPower = ShooterConstants.YAW_DIRECTION * turretOut;
         turretMotor.setPower(turretPower);
 
         // ---- flywheel ----

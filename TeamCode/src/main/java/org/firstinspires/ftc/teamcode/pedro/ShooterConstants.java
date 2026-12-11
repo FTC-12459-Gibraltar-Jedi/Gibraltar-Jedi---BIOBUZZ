@@ -85,6 +85,10 @@ public class ShooterConstants {
     public static double TURRET_kD = 0.001;
     public static double TURRET_kS = 0.05;                  // minimum push when off target (beats motor friction)
     public static double TURRET_MAX_POWER = 0.6;
+    // How fast turret power may change (power per second). 3.0 = 0 → 0.6 in 0.2 s. Lower = gentler
+    // starts/stops (less gear / set-screw slip, slightly slower). 0 = no ramp (old behavior).
+    // If it overshoots its target and swings back, raise this a little.
+    public static double TURRET_RAMP_PER_SEC = 3.0;
     public static double TURRET_DEADBAND_DEG = 0.5;         // stop pushing when this close
 
     public static double YAW_DIRECTION = 1.0;             // flip to -1.0 if the turret aims the wrong way
