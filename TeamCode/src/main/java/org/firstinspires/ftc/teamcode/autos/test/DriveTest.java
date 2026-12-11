@@ -16,6 +16,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
+import org.firstinspires.ftc.teamcode.pedro.PathBraking;
 import org.firstinspires.ftc.teamcode.subsystems.Ramp;
 
 import java.util.Locale;
@@ -93,8 +94,19 @@ public class DriveTest extends OpMode {
 
     @Override
     public void init_loop() {
+        // ---- gamepad 1 changes the path braking settings right here (no Dashboard needed) ----
+        if (gamepad1.dpadUpWasPressed())    PathBraking.MAX_PATH_SPEED = stepSpeed(+0.05);
+        if (gamepad1.dpadDownWasPressed())  PathBraking.MAX_PATH_SPEED = stepSpeed(-0.05);
+        if (gamepad1.dpadRightWasPressed()) PathBraking.MAX_BRAKING_POWER = Math.min(0.5, PathBraking.MAX_BRAKING_POWER + 0.05);
+        if (gamepad1.dpadLeftWasPressed())  PathBraking.MAX_BRAKING_POWER = Math.max(0.05, PathBraking.MAX_BRAKING_POWER - 0.05);
+        if (gamepad1.rightBumperWasPressed()) PathBraking.BRAKE_AGGRESSION += 0.1;
+        if (gamepad1.leftBumperWasPressed())  PathBraking.BRAKE_AGGRESSION = Math.max(0.1, PathBraking.BRAKE_AGGRESSION - 0.1);
+        PathBraking.apply();
+
         telemetry.addLine("════════ DRIVE TEST ════════");
-        telemetry.addLine("Path Braking: " + org.firstinspires.ftc.teamcode.pedro.PathBraking.status());
+        telemetry.addLine("Path Braking: " + PathBraking.status());
+        telemetry.addLine("  GP1 dpad up/down = speed   dpad right/left = braking power   RB/LB = aggression");
+        telemetry.addLine("  (resets on app restart — copy good values into PathBraking.java)");
         telemetry.addLine("Place the robot exactly on the start: (7.88, 133.14), facing 0°.");
     }
 
@@ -123,6 +135,13 @@ public class DriveTest extends OpMode {
 
 
     //==[HELPERS]===================================================================================
+
+    // speed cap step: 0 means "no limit", so stepping down from no limit starts at 100%
+    private static double stepSpeed(double step) {
+        double now = PathBraking.MAX_PATH_SPEED > 0 ? PathBraking.MAX_PATH_SPEED : 1.0;
+        double next = Math.round((now + step) * 100) / 100.0;
+        return next >= 1.0 ? 0 : Math.max(0.3, next);
+    }
 
     // where the robot thinks it is, compared to where it was told to go
     private String errorTo(Pose target) {

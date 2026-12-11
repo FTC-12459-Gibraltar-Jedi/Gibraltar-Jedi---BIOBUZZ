@@ -70,10 +70,7 @@ public class Constants {
 
     public static Follower create(HardwareMap h) {
         // overshoot fixes from FTC Dashboard → "Path Braking" (see PathBraking.java)
-        foresightConfig.brakeAggression.set(PathBraking.BRAKE_AGGRESSION);
-        foresightConfig.maxPathSpeed.set(PathBraking.MAX_PATH_SPEED > 0     // fraction of max speed
-                ? PathBraking.MAX_PATH_SPEED : ForesightConfig.Constraint.NONE);
-        foresightConfig.maxBrakingPower.set(PathBraking.MAX_BRAKING_POWER);
+        PathBraking.apply();
 
         return new Follower(
                 new PinpointLocalizer(h, localizerConfig),

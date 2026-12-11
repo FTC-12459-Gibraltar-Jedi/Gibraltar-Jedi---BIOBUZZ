@@ -31,6 +31,15 @@ public class PathBraking {
     public static double MAX_PATH_SPEED = 0;          // fraction 0-1, 0 = no limit
     public static double MAX_BRAKING_POWER = 0.2;     // Pedro's default
 
+    // Copies the values above into Pedro's follower config. Pedro reads these live while following,
+    // so calling this every INIT loop makes Dashboard / gamepad changes apply right away.
+    public static void apply() {
+        Constants.foresightConfig.brakeAggression.set(BRAKE_AGGRESSION);
+        Constants.foresightConfig.maxPathSpeed.set(MAX_PATH_SPEED > 0     // fraction of max speed
+                ? MAX_PATH_SPEED : com.pedropathing.algorithm.ForesightConfig.Constraint.NONE);
+        Constants.foresightConfig.maxBrakingPower.set(MAX_BRAKING_POWER);
+    }
+
     // What the follower is ACTUALLY using (read back from Pedro's config) — shown in INIT telemetry
     public static String status() {
         double speed = Constants.foresightConfig.maxPathSpeed.get();
