@@ -62,6 +62,7 @@ public class Shooter {
     // turret safety: cuts power if the encoder doesn't match what the motor is doing
     private final ElapsedTime turretCheckTimer = new ElapsedTime();
     private double turretCheckStartAngle = 0.0;
+    private double turretCheckStartTarget = 0.0;
     private String turretFault = null;      // null = OK; otherwise why the turret was shut off
     private boolean turretWasPushing = false;
 
@@ -91,6 +92,8 @@ public class Shooter {
         turretFault = null;                 // zeroing also clears a turret safety shutoff
         turretWasPushing = false;
         turretCheckStartAngle = 0;
+        turretCheckStartTarget = 0;
+        turretRampedOut = 0;
         turretCheckTimer.reset();
     }
 
@@ -120,10 +123,6 @@ public class Shooter {
             turretOut += Math.signum(turretError) * ShooterConstants.TURRET_kS; // enough push to actually move
         }
 
-        // safety: if the encoder isn't tracking the motor (unplugged, wrong port, backwards), the
-        // turret would spin forever and wrap its wires — so shut it off instead
-        checkTurretSafety(turretError, turretOut);
-
         // YAW_DIRECTION is applied to both the reading and the power, so flipping it only changes
         // which way is "left" — it can never make the turret run away by itself
         turretOut = clamp(turretOut, -ShooterConstants.TURRET_MAX_POWER, ShooterConstants.TURRET_MAX_POWER);
@@ -134,8 +133,12 @@ public class Shooter {
             double maxStep = ShooterConstants.TURRET_RAMP_PER_SEC * dt;
             turretOut = clamp(turretOut, turretRampedOut - maxStep, turretRampedOut + maxStep);
         }
-        if (turretFault != null) turretOut = 0;
         turretRampedOut = turretOut;
+
+        // safety: if the encoder isn't tracking the motor (unplugged, wrong port, backwards), the
+        // turret would spin forever and wrap its wires — so shut it off instead
+        checkTurretSafety(turretError, turretOut);
+        if (turretFault != null) { turretOut = 0; turretRampedOut = 0; }
 
         turretPower = ShooterConstants.YAW_DIRECTION * turretOut;
         turretMotor.setPower(turretPower);
@@ -164,6 +167,9 @@ public class Shooter {
     private static final double TURRET_CHECK_SECONDS = 0.5;
     private static final double TURRET_CHECK_MIN_ERROR_DEG = 8;    // only check when this far from target
     private static final double TURRET_MIN_MOVE_DEG = 1;           // must move at least this much per check
+    private static final double TURRET_AWAY_DEG = 5;               // moved this far the WRONG way = backwards
+    private static final double TURRET_MIN_CHECK_POWER = 0.15;     // only check while really pushing
+    private static final double TURRET_TARGET_CHANGE_DEG = 5;      // target moved this much = new check window
     private static final double TURRET_OVER_LIMIT_DEG = 20;        // this far past a limit = runaway
 
     private void checkTurretSafety(double error, double out) {
@@ -175,12 +181,17 @@ public class Shooter {
             return;
         }
 
-        boolean pushingHard = out != 0 && Math.abs(error) > TURRET_CHECK_MIN_ERROR_DEG;
-        if (!pushingHard || !turretWasPushing) {
-            // not trying to move far right now — or JUST started (e.g. first loop of an auto, after
-            // sitting in INIT): start a fresh check window from here so old time isn't counted
+        // only judge the turret while it's pushing hard, toward the target, at a target that hasn't
+        // just changed. Anything else (just started, ramping, reversing after a new preset, coasting
+        // the old way) starts a fresh window, so normal moves can't trip it.
+        boolean pushingHard = Math.abs(out) >= TURRET_MIN_CHECK_POWER
+                && Math.abs(error) > TURRET_CHECK_MIN_ERROR_DEG
+                && Math.signum(out) == Math.signum(error);
+        boolean targetChanged = Math.abs(turretTargetDeg - turretCheckStartTarget) > TURRET_TARGET_CHANGE_DEG;
+        if (!pushingHard || !turretWasPushing || targetChanged) {
             turretWasPushing = pushingHard;
             turretCheckStartAngle = turretAngleDeg;
+            turretCheckStartTarget = turretTargetDeg;
             turretCheckTimer.reset();
             return;
         }
@@ -189,10 +200,11 @@ public class Shooter {
         double moved = turretAngleDeg - turretCheckStartAngle;
         if (Math.abs(moved) < TURRET_MIN_MOVE_DEG) {
             turretFault = "powered but encoder not changing (check turret encoder cable / port)";
-        } else if (moved * Math.signum(error) < 0) {
+        } else if (moved * Math.signum(error) < -TURRET_AWAY_DEG) {
             turretFault = "moving AWAY from its target (encoder reading backwards)";
         }
         turretCheckStartAngle = turretAngleDeg;
+        turretCheckStartTarget = turretTargetDeg;
         turretCheckTimer.reset();
     }
 
