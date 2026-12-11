@@ -30,13 +30,19 @@ public class AutoShots {
     // shooting (all autos):
     //   aim + spin up → at speed → SETTLE → open stop → FIRE → UNJAM (reverse) → CLEAR (forward) → close stop
     public static double SPIN_UP_TIMEOUT_MS = 3000;   // max wait for the flywheel before shooting anyway
-    public static double SETTLE_SEC = 1.0;            // extra wait once at speed so the RPM levels off
-    public static double FIRE_SEC = 5.0;              // how long the transfer + intake feed balls
+    public static double SETTLE_SEC = 0.5;            // extra wait once at speed so the RPM levels off
+    public static double FIRE_SEC = 1.5;              // how long the transfer + intake feed balls (then the reverse)
     public static double UNJAM_SEC = 1.0;             // then transfer REVERSE (intake off) to free a stuck ball
     public static double CLEAR_SEC = 1.0;             // then forward again to launch it
 
+    // 8 BALL TIP (Straight start): shoot, intake into the corner, shoot again from the corner, park
+    public static double TIP_FIRST_TURRET_DEG = -90;  // first shot: turret 90° RIGHT (hood + RPM from STRAIGHT_PRESET_ROW)
+    public static double TIP_CORNER_SPEED = 0.5;      // drive into the corner at this fraction of full speed
+    public static double TIP_CORNER_WAIT_SEC = 3.5;   // sit in the corner collecting balls
+                                                      // corner shot = gamepad 2 dpad RIGHT (back side of RIGHT BUMPER)
+
     // timing variants (seconds from the START of auto — auto is 30 s long)
-    // Close: shooting takes ~8 s after this, plus the short park — 18 leaves time to be parked by 30 s
+    // Close: shooting takes ~5 s after this, plus the short park — 18 leaves time to be parked by 30 s
     public static double WAIT_TO_SHOOT_AT_SEC = 18;   // "Wait + Shoot" autos: shoot at this time
     public static double WAIT_TO_MOVE_AT_SEC = 20;    // "Wait to Move" autos: start driving at this time
 

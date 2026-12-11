@@ -22,6 +22,7 @@ import org.firstinspires.ftc.teamcode.OpModeStorage;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 import org.firstinspires.ftc.teamcode.pedro.FieldConstants;
 import org.firstinspires.ftc.teamcode.subsystems.AllianceLight;
+import org.firstinspires.ftc.teamcode.subsystems.BallSensor;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Ramp;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
@@ -95,6 +96,7 @@ public abstract class ShootParkAuto extends OpMode {
     private final Timing timing;
     private final Pose startPose;       // already rotated for blue
     private final Leg[] legs;           // red side
+    private final boolean cornerTip;    // 8 Ball Tip: shoot, intake into the corner, shoot again, park
 
     protected ShootParkAuto(String name, boolean blueAlliance, Spot spot, Timing timing,
                             Pose redStart, Leg... legs) {
@@ -104,6 +106,20 @@ public abstract class ShootParkAuto extends OpMode {
         this.timing = timing;
         this.startPose = FieldConstants.forAlliance(redStart, blueAlliance);
         this.legs = legs;
+        this.cornerTip = false;
+    }
+
+    // 8 BALL TIP: legs[0] = drive into the corner (intake on, slow), the rest = drive to park
+    protected ShootParkAuto(String name, boolean blueAlliance, Pose redStart, Leg cornerLeg, Leg... parkLegs) {
+        this.name = name;
+        this.blueAlliance = blueAlliance;
+        this.spot = Spot.STRAIGHT;
+        this.timing = Timing.NOW;
+        this.startPose = FieldConstants.forAlliance(redStart, blueAlliance);
+        this.legs = new Leg[parkLegs.length + 1];
+        this.legs[0] = cornerLeg;
+        System.arraycopy(parkLegs, 0, this.legs, 1, parkLegs.length);
+        this.cornerTip = true;
     }
 
 
@@ -120,12 +136,12 @@ public abstract class ShootParkAuto extends OpMode {
     // CORNER_ROUND_IN > 0: one smooth drive with rounded corners (see roundedPark).
     // CORNER_ROUND_IN = 0: each leg is its own follow, so the robot comes to a full stop at every
     // corner. Before a leg that needs a different heading, it first TURNS IN PLACE to that heading.
-    private Command parkDrive() {
-        if (AutoShots.CORNER_ROUND_IN > 0 && legs.length > 1) return roundedPark();
-        Path[] paths = parkLegs();
+    private Command parkDrive(Pose start, Leg[] legs) {
+        if (AutoShots.CORNER_ROUND_IN > 0 && legs.length > 1) return roundedPark(start, legs);
+        Path[] paths = parkLegs(start, legs);
         java.util.List<Command> steps = new java.util.ArrayList<>();
-        Pose from = startPose;
-        double heading = startPose.heading();
+        Pose from = start;
+        double heading = start.heading();
         for (int i = 0; i < paths.length; i++) {
             final int legNum = i + 1;
             Pose to = sidePose(legs[i].x, legs[i].y);
@@ -181,10 +197,10 @@ public abstract class ShootParkAuto extends OpMode {
     // The straight parts keep each leg's heading setting; on a curve the heading turns smoothly
     // from the last leg's heading to the next leg's. All of it is ONE path, so the robot only
     // brakes and stops at the final park point. The start and park points are exactly as drawn.
-    private Command roundedPark() {
+    private Command roundedPark(Pose start, Leg[] legs) {
         int n = legs.length;
         Pose[] pts = new Pose[n + 1];                     // start + each leg's end point
-        pts[0] = startPose;
+        pts[0] = start;
         for (int i = 0; i < n; i++) pts[i + 1] = sidePose(legs[i].x, legs[i].y);
 
         // how far each corner is rounded: never more than half of either leg it touches
@@ -238,9 +254,9 @@ public abstract class ShootParkAuto extends OpMode {
         return new Pose(a.x() + (b.x() - a.x()) * d / len, a.y() + (b.y() - a.y()) * d / len, 0);
     }
 
-    private Path[] parkLegs() {
+    private Path[] parkLegs(Pose start, Leg[] legs) {
         Path[] paths = new Path[legs.length];
-        Pose from = startPose;
+        Pose from = start;
         for (int i = 0; i < legs.length; i++) {
             Leg leg = legs[i];
             Pose to = sidePose(leg.x, leg.y);
@@ -261,6 +277,7 @@ public abstract class ShootParkAuto extends OpMode {
     //==[ROUTINE]===================================================================================
 
     private Command autoRoutine() {
+        if (cornerTip) return tipRoutine();
         double shootAt = timing == Timing.WAIT_TO_SHOOT ? AutoShots.WAIT_TO_SHOOT_AT_SEC : 0;
         double driveAt = timing == Timing.WAIT_TO_MOVE ? AutoShots.WAIT_TO_MOVE_AT_SEC : 0;
 
@@ -273,12 +290,72 @@ public abstract class ShootParkAuto extends OpMode {
                 instant(() -> status = shootAt > 0 ? "waiting to shoot" : "spinning up"),
                 waitUntil(() -> autoTimer.seconds() >= shootAt),
 
-                // ---- 3. at speed, then let it level off ----
+                // ---- 3 + 4. at speed, settle, shoot ----
+                shootVolley(),
+
+                // ---- 5. (wait-to-move autos) hold until it's time to drive ----
+                instant(() -> status = driveAt > 0 ? "waiting to park" : "driving to park"),
+                waitUntil(() -> autoTimer.seconds() >= driveAt),
+
+                // ---- 6. park ----
+                instant(() -> status = "driving to park"),
+                parkDrive(startPose, legs),
+                instant(() -> status = "PARKED")
+        );
+    }
+
+    // 8 BALL TIP (all numbers in AutoShots → TIP_...):
+    //  1. turret TIP_FIRST_TURRET_DEG (90° right), hood + RPM of the Straight preset → shoot
+    //  2. drive into the corner at TIP_CORNER_SPEED with the intake running
+    //  3. sit in the corner TIP_CORNER_WAIT_SEC (intake still running), turret swings to the
+    //     dpad RIGHT angle (back side of the RIGHT BUMPER preset) and the flywheel spins up
+    //  4. shoot again from the corner, then drive the rest of the legs to park
+    private Command tipRoutine() {
+        Pose corner = new Pose(sidePose(legs[0].x, legs[0].y).x(), sidePose(legs[0].x, legs[0].y).y(),
+                legEndHeading(legs[0], startPose, sidePose(legs[0].x, legs[0].y)));
+        Leg[] toPark = java.util.Arrays.copyOfRange(legs, 1, legs.length);
+        return sequential(
+                // ---- 1. first volley, turret 90° right ----
+                instant(() -> {
+                    shooter.applyPreset(AutoShots.STRAIGHT_PRESET_ROW);
+                    shooter.setTurretTargetDeg(AutoShots.TIP_FIRST_TURRET_DEG);
+                }),
+                shooter.spinUp(),
+                shootVolley(),
+
+                // ---- 2. into the corner, slow, intaking ----
+                instant(() -> {
+                    status = "driving into the corner (intaking)";
+                    intaking = true;
+                    Constants.foresightConfig.maxPathSpeed.set(AutoShots.TIP_CORNER_SPEED);
+                }),
+                parkDrive(startPose, new Leg[]{ legs[0] }),
+                instant(org.firstinspires.ftc.teamcode.pedro.PathBraking::apply),   // normal speed again
+
+                // ---- 3. sit + collect, aim for the corner shot ----
+                instant(() -> {
+                    status = "in the corner — collecting";
+                    shooter.applyPresetBackSide(1);   // same as gamepad 2 dpad RIGHT
+                }),
+                shooter.spinUp(),
+                waitMs(AutoShots.TIP_CORNER_WAIT_SEC * 1000),
+                instant(() -> intaking = false),
+
+                // ---- 4. second volley, then park ----
+                shootVolley(),
+                instant(() -> status = "driving to park"),
+                parkDrive(corner, toPark),
+                instant(() -> status = "PARKED")
+        );
+    }
+
+    // wait for the flywheel, settle, then OPEN → FIRE → UNJAM (reverse) → CLEAR → close
+    private Command shootVolley() {
+        return sequential(
                 instant(() -> status = "spinning up"),
                 shooter.waitForSpeed().raceWith(waitMs(AutoShots.SPIN_UP_TIMEOUT_MS)),
                 waitMs(AutoShots.SETTLE_SEC * 1000),
 
-                // ---- 4. shoot ----
                 instant(() -> status = "SHOOTING"),
                 transfer.openStopCommand(),
                 waitMs(Transfer.STOP_OPEN_SEC * 1000),
@@ -296,17 +373,7 @@ public abstract class ShootParkAuto extends OpMode {
                 intake.stop(),
                 transfer.stopCommand(),
                 transfer.closeStopCommand(),
-                shooter.stop(),
-
-                // ---- 5. (wait-to-move autos) hold until it's time to drive ----
-                instant(() -> status = driveAt > 0 ? "waiting to park" : "driving to park"),
-                waitUntil(() -> autoTimer.seconds() >= driveAt),
-
-                // ---- 6. park ----
-                instant(() -> status = "driving to park"),
-                parkDrive(),
-                instant(() -> status = "PARKED")
-        );
+                shooter.stop());
     }
 
     private int presetRow() {
@@ -325,6 +392,8 @@ public abstract class ShootParkAuto extends OpMode {
     private Intake intake;
     private Transfer transfer;
     private AllianceLight allianceLight;
+    private BallSensor ballSensor;
+    private boolean intaking = false;   // 8 Ball Tip: intake on, transfer stages balls up to the sensor
 
     private final ElapsedTime autoTimer = new ElapsedTime();   // time since START
     private boolean started = false;
@@ -338,7 +407,8 @@ public abstract class ShootParkAuto extends OpMode {
     private int measLeg = -1;
 
     private void startMeasuring(int leg, int count, Pose from, Pose to) {
-        if (legPast == null) {
+        if (legPast == null || legPast.length != count) {   // new set of legs (8 Ball Tip has two)
+            measLeg = -1;
             legPast = new double[count]; legSettled = new double[count]; legTopSpeed = new double[count];
             java.util.Arrays.fill(legPast, Double.NaN); java.util.Arrays.fill(legSettled, Double.NaN);
         }
@@ -387,6 +457,7 @@ public abstract class ShootParkAuto extends OpMode {
         shooter = new Shooter(hardwareMap);
         intake = new Intake(hardwareMap);
         transfer = new Transfer(hardwareMap);
+        ballSensor = new BallSensor(hardwareMap);
         new Ramp(hardwareMap);   // holds the flower ramp UP for the whole auto (servos stay powered)
 
         // the turret must be set STRAIGHT FORWARD before INIT; this makes that 0° for auto and TeleOp
@@ -425,6 +496,10 @@ public abstract class ShootParkAuto extends OpMode {
         follower.update();
         Scheduler.execute();
         shooter.update();
+        if (intaking) {                                  // same as TeleOp intaking
+            intake.setPower(Intake.FEED_POWER);
+            if (ballSensor.hasBall()) transfer.stop(); else transfer.load();
+        }
 
         Pose pose = follower.pose();
         telemetry.addData("Status", status);

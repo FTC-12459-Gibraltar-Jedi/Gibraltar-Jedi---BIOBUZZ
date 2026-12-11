@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.autos;
 
+import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.constant;
 import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.linear;
 import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.reverse;
 import static org.firstinspires.ftc.teamcode.autos.ShootParkAuto.tangent;
@@ -49,5 +50,14 @@ public final class AutoPaths {
             tangent(30, 25),            // over toward our wall
             tangent(30, 94),            // up the field
             reverse(12, 94),            // back into the RIGHT park, same spot as Far Park Right (ends facing 0°)
+    };
+
+    // STRAIGHT 8 BALL TIP — start (56, 8) facing 90°. From "Straight 8 Ball Tip.pp.json".
+    public static final ShootParkAuto.Leg TIP_INTO_CORNER =
+            linear(8, 8, 180, 180);     // into the corner, intake first (driven slow, intake on)
+    public static final ShootParkAuto.Leg[] TIP_PARK_RIGHT = {
+            constant(25, 25, 180),      // back out of the corner
+            tangent(25, 94),            // up the field
+            reverse(12, 94),            // back into the RIGHT park (same spot as the others)
     };
 }

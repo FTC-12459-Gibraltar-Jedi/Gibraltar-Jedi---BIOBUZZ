@@ -32,7 +32,7 @@ public class Transfer {
 
     // Shot sequence (TeleOp gamepad 2 RT once the flywheel is at speed, and the autos):
     //   OPEN stop → FIRE forward → quick REVERSE → CLEAR forward again (gets the last ball out) → stop
-    public static double FIRE_SEC = 2.0;            // 1. fire everything
+    public static double FIRE_SEC = 1.5;            // 1. fire everything (then the reverse)
     public static double UNJAM_REVERSE_SEC = 0.2;   // 2. quick reverse to free a stuck last ball
     public static double UNJAM_REVERSE_POWER = 1.0; //    power for that reverse
     public static double CLEAR_SEC = 0.5;           // 3. forward again to launch it
