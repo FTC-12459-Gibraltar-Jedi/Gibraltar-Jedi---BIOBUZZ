@@ -159,14 +159,7 @@ public abstract class ShootParkAuto extends OpMode {
             Pose to = sidePose(legs[i].x, legs[i].y);
             double legStart = legStartHeading(legs[i], from, to);
             if (AutoShots.TURN_BEFORE_LEG && Math.abs(angleDiff(legStart, heading)) > Math.toRadians(5)) {
-                final Pose turnPose = new Pose(from.x(), from.y(), legStart);
-                steps.add(instant(() -> {
-                    status = "turning before leg " + legNum;
-                    follower.hold(turnPose);
-                }));
-                steps.add(waitUntil(() -> Math.abs(angleDiff(turnPose.heading(), follower.pose().heading()))
-                                < Math.toRadians(AutoShots.TURN_TOLERANCE_DEG))
-                        .raceWith(waitMs(AutoShots.TURN_TIMEOUT_MS)));
+                steps.add(turnInPlace(new Pose(from.x(), from.y(), legStart), "turning before leg " + legNum));
             }
             final int legIndex = i;
             final Pose legFrom = from, legTo = to;
@@ -179,6 +172,15 @@ public abstract class ShootParkAuto extends OpMode {
             from = to;
         }
         return sequential(steps.toArray(new Command[0]));
+    }
+
+    // holds the pose's spot and turns to its heading (gives up waiting after TURN_TIMEOUT_MS)
+    private Command turnInPlace(Pose pose, String what) {
+        return sequential(
+                instant(() -> { status = what; follower.hold(pose); }),
+                waitUntil(() -> Math.abs(angleDiff(pose.heading(), follower.pose().heading()))
+                                < Math.toRadians(AutoShots.TURN_TOLERANCE_DEG))
+                        .raceWith(waitMs(AutoShots.TURN_TIMEOUT_MS)));
     }
 
     // heading (radians, this alliance) the robot must face at the START / END of a leg
@@ -368,11 +370,13 @@ public abstract class ShootParkAuto extends OpMode {
     // 8 BALL FLOWER (all numbers in AutoShots → FLOWER_...):
     //  1. Straight preset (dpad UP, turret forward) → shoot → back balls off the stop
     //  2. drive forward, then over to the flower (normal speed, rounded corner)
-    //  3. ramp DOWN, intake on, drive INTO the flower very slowly, sit FLOWER_SIT_SEC
+    //  3. turn to face the flower, THEN ramp DOWN, intake on, drive INTO the flower very slowly, sit FLOWER_SIT_SEC
     //  4. back out slowly, intake off, ramp UP
     //  5. into the corner (RIGHT BUMPER preset aims + spins up on the way) → shoot → park
     private Command flowerRoutine() {
         Pose[] at = legEnds();
+        // in front of the flower, already turned to face it
+        Pose facingFlower = new Pose(at[1].x(), at[1].y(), legStartHeading(legs[2], at[1], at[2]));
         return sequential(
                 // ---- 1. first volley ----
                 instant(() -> shooter.applyPreset(AutoShots.STRAIGHT_PRESET_ROW)),
@@ -384,7 +388,8 @@ public abstract class ShootParkAuto extends OpMode {
                 instant(() -> status = "driving to the flower"),
                 parkDrive(startPose, new Leg[]{ legs[0], legs[1] }),
 
-                // ---- 3. ramp down, creep into the flower with the intake on, sit ----
+                // ---- 3. turn to face the flower, THEN ramp down, creep in with the intake on, sit ----
+                turnInPlace(facingFlower, "turning to the flower"),
                 instant(() -> { status = "ramp DOWN"; ramp.down(); }),
                 waitMs(AutoShots.FLOWER_RAMP_MOVE_SEC * 1000),
                 instant(() -> {
@@ -392,7 +397,7 @@ public abstract class ShootParkAuto extends OpMode {
                     intaking = true;
                     Constants.foresightConfig.maxPathSpeed.set(AutoShots.FLOWER_IN_SPEED);
                 }),
-                parkDrive(at[1], new Leg[]{ legs[2] }),
+                parkDrive(facingFlower, new Leg[]{ legs[2] }),
                 instant(() -> status = "in the flower — collecting"),
                 waitMs(AutoShots.FLOWER_SIT_SEC * 1000),
 

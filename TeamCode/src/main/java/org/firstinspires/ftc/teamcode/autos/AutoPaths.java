@@ -65,7 +65,7 @@ public final class AutoPaths {
     public static final ShootParkAuto.Leg[] FLOWER_PARK_LEFT = {
             linear(58.5, 119, 270, 270),   // forward off the wall
             tangent(46.5, 119),            // over, in front of the flower
-            tangent(46.5, 126.5),          // INTO the flower (ramp down, intake on, very slow)
+            tangent(46.5, 127.5),          // INTO the flower (ramp down, intake on, very slow)
             reverse(46.5, 119),            // back out (slow), then ramp up
             constant(8, 133.5, 0),         // into the corner — shoot (RIGHT BUMPER preset)
             constant(12, 120, 0),          // LEFT park (same spot as Close)
