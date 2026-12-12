@@ -28,9 +28,9 @@ public class ShooterConstants {
     public static double[][] PRESETS = {
             //  turret°   pitch   RPM
             {     0,      0.05,   2600 },   // row 0 — dpad DOWN     (close)
-            {   -44,      0.35,   3550 },   // row 1 — RIGHT BUMPER  (turret right)   back side = dpad RIGHT
+            {   -44,      0.35,   3500 },   // row 1 — RIGHT BUMPER  (turret right)   back side = dpad RIGHT
             {     0,      0.31,   3300 },   // row 2 — dpad UP       (far)
-            {    44,      0.35,   3550 },   // row 3 — LEFT BUMPER   (turret left)    back side = dpad LEFT
+            {    44,      0.35,   3500 },   // row 3 — LEFT BUMPER   (turret left)    back side = dpad LEFT
     };
 
 

@@ -30,9 +30,9 @@ public class Ramp {
 
     //==[SETTINGS]==================================================================================
 
-    public static double UP = 0.0;                    // ramp all the way up (stowed)
-    public static double MID = 0.2;                   // partway down (gamepad 1 B)
-    public static double DOWN = 0.48;                 // ramp folded down to the floor (gamepad 1 A)
+    public static double UP = 0.05;                    // ramp all the way up (stowed)
+    public static double MID = 0.1;                   // partway down (gamepad 1 B)
+    public static double DOWN = 0.45;                 // ramp folded down to the floor (gamepad 1 A)
     public static boolean FLOWER_RIGHT_REVERSED = true;    // right servo is mounted mirrored to the left, so it's inverted
 
 
