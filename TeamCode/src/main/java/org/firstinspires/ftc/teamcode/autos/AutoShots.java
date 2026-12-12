@@ -39,6 +39,7 @@ public class AutoShots {
     public static double TIP_FIRST_TURRET_DEG = -90;  // first shot: turret 90° RIGHT (hood + RPM from STRAIGHT_PRESET_ROW)
     public static double TIP_BACKOUT_SEC = 0.5;       // after the first shot: stop OPEN + transfer REVERSE so no ball jams at the stop
     public static double TIP_CORNER_SPEED = 0.35;     // drive into the corner at this fraction of full speed
+    public static double TIP_CORNER_MAX_SEC = 4.0;    // if the wall blocks it before the point, stop pushing after this long and go on
     public static double TIP_CORNER_WAIT_SEC = 3.5;   // sit in the corner collecting balls
     public static double TIP_CORNER_FIRE_SEC = 2.5;   // corner shot fires longer (more balls), then UNJAM + CLEAR as usual
                                                       // (TIP_BACKOUT_SEC + TIP_CORNER_FIRE_SEC are used by the Flower auto too)
@@ -46,6 +47,7 @@ public class AutoShots {
     // 8 BALL FLOWER (Straight start on the scoring-side wall): shoot, intake from the flower, corner shot, park left
     public static double FLOWER_RAMP_MOVE_SEC = 0.5;  // after turning to face the flower: wait for the ramp to fold down, then drive in
     public static double FLOWER_IN_SPEED = 0.2;       // drive INTO the flower at this fraction of full speed (very slow)
+    public static double FLOWER_IN_MAX_SEC = 2.0;     // if the flower blocks it before the point, stop pushing after this long and go on
     public static double FLOWER_SIT_SEC = 3.0;        // sit in the flower collecting
     public static double FLOWER_WIGGLE_DEG = 5;       // while sitting: turn this far left / right of straight (0 = sit still)
     public static double FLOWER_WIGGLE_SEC = 0.4;     // time for each swing

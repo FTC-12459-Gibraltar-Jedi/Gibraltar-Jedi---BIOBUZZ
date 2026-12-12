@@ -347,7 +347,7 @@ public abstract class ShootParkAuto extends OpMode {
                     intaking = true;
                     Constants.foresightConfig.maxPathSpeed.set(AutoShots.TIP_CORNER_SPEED);
                 }),
-                parkDrive(startPose, new Leg[]{ legs[0] }),
+                driveUpTo(startPose, legs[0], corner.heading(), AutoShots.TIP_CORNER_MAX_SEC),
                 instant(org.firstinspires.ftc.teamcode.pedro.PathBraking::apply),   // normal speed again
 
                 // ---- 3. sit + collect, aim for the corner shot ----
@@ -398,9 +398,9 @@ public abstract class ShootParkAuto extends OpMode {
                     intaking = true;
                     Constants.foresightConfig.maxPathSpeed.set(AutoShots.FLOWER_IN_SPEED);
                 }),
-                parkDrive(facingFlower, new Leg[]{ legs[2] }),
+                driveUpTo(facingFlower, legs[2], at[2].heading(), AutoShots.FLOWER_IN_MAX_SEC),
                 instant(() -> status = "in the flower — collecting"),
-                wiggle(at[2], AutoShots.FLOWER_SIT_SEC),
+                wiggle(at[2].heading(), AutoShots.FLOWER_SIT_SEC),
 
                 // ---- 4. back out slowly, then intake off + ramp up ----
                 instant(() -> {
@@ -430,18 +430,32 @@ public abstract class ShootParkAuto extends OpMode {
         );
     }
 
-    // holds the spot for `sec` seconds while turning left / right by FLOWER_WIGGLE_DEG to shake balls
+    // Drives a leg that ends AGAINST something (flower, wall). Pedro only calls a path done when the
+    // robot reaches the point, so if it gets blocked first it would wait forever and the auto would
+    // be stuck. This goes on after maxSec no matter what, and holds wherever the robot really is.
+    private Command driveUpTo(Pose start, Leg leg, double endHeading, double maxSec) {
+        return sequential(
+                parkDrive(start, new Leg[]{ leg }).raceWith(waitMs(maxSec * 1000)),
+                instant(() -> follower.hold(
+                        new Pose(follower.pose().x(), follower.pose().y(), endHeading))));
+    }
+
+    // holds the spot it's at for `sec` seconds while turning left / right by FLOWER_WIGGLE_DEG to shake balls
     // loose. The last swing goes back to straight so the robot backs out straight.
-    private Command wiggle(Pose spot, double sec) {
+    private Command wiggle(double straight, double sec) {
         double deg = AutoShots.FLOWER_WIGGLE_DEG, swingSec = AutoShots.FLOWER_WIGGLE_SEC;
         if (deg == 0 || swingSec <= 0 || sec < 2 * swingSec) return waitMs(sec * 1000);
         int swings = (int) Math.round(sec / swingSec);
         Command[] steps = new Command[swings];
         for (int i = 0; i < swings; i++) {
             double offset = i == swings - 1 ? 0 : i % 2 == 0 ? deg : -deg;   // + = left
-            Pose target = new Pose(spot.x(), spot.y(), spot.heading() + Math.toRadians(offset));
+            double heading = straight + Math.toRadians(offset);
+            boolean first = i == 0;
             steps[i] = sequential(
-                    instant(() -> follower.hold(target)),
+                    instant(() -> {
+                        if (first) wiggleSpot = follower.pose();   // where it really stopped
+                        follower.hold(new Pose(wiggleSpot.x(), wiggleSpot.y(), heading));
+                    }),
                     waitMs(sec * 1000 / swings));
         }
         return sequential(steps);
@@ -516,6 +530,7 @@ public abstract class ShootParkAuto extends OpMode {
     private Transfer transfer;
     private AllianceLight allianceLight;
     private BallSensor ballSensor;
+    private Pose wiggleSpot;            // 8 Ball Flower: where the robot sits while wiggling
     private Ramp ramp;
     private boolean intaking = false;   // 8 Ball Tip: intake on, transfer stages balls up to the sensor
 
