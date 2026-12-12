@@ -371,6 +371,7 @@ public abstract class ShootParkAuto extends OpMode {
     //  1. Straight preset (dpad UP, turret forward) → shoot → back balls off the stop
     //  2. drive forward, then over to the flower (normal speed, rounded corner)
     //  3. turn to face the flower, THEN ramp DOWN, intake on, drive INTO the flower very slowly, sit FLOWER_SIT_SEC
+    //     while wiggling left / right FLOWER_WIGGLE_DEG
     //  4. back out slowly, intake off, ramp UP
     //  5. into the corner (RIGHT BUMPER preset aims + spins up on the way) → shoot → park
     private Command flowerRoutine() {
@@ -399,7 +400,7 @@ public abstract class ShootParkAuto extends OpMode {
                 }),
                 parkDrive(facingFlower, new Leg[]{ legs[2] }),
                 instant(() -> status = "in the flower — collecting"),
-                waitMs(AutoShots.FLOWER_SIT_SEC * 1000),
+                wiggle(at[2], AutoShots.FLOWER_SIT_SEC),
 
                 // ---- 4. back out slowly, then intake off + ramp up ----
                 instant(() -> {
@@ -427,6 +428,23 @@ public abstract class ShootParkAuto extends OpMode {
                 parkDrive(at[4], java.util.Arrays.copyOfRange(legs, 5, legs.length)),
                 instant(() -> status = "PARKED")
         );
+    }
+
+    // holds the spot for `sec` seconds while turning left / right by FLOWER_WIGGLE_DEG to shake balls
+    // loose. The last swing goes back to straight so the robot backs out straight.
+    private Command wiggle(Pose spot, double sec) {
+        double deg = AutoShots.FLOWER_WIGGLE_DEG, swingSec = AutoShots.FLOWER_WIGGLE_SEC;
+        if (deg == 0 || swingSec <= 0 || sec < 2 * swingSec) return waitMs(sec * 1000);
+        int swings = (int) Math.round(sec / swingSec);
+        Command[] steps = new Command[swings];
+        for (int i = 0; i < swings; i++) {
+            double offset = i == swings - 1 ? 0 : i % 2 == 0 ? deg : -deg;   // + = left
+            Pose target = new Pose(spot.x(), spot.y(), spot.heading() + Math.toRadians(offset));
+            steps[i] = sequential(
+                    instant(() -> follower.hold(target)),
+                    waitMs(sec * 1000 / swings));
+        }
+        return sequential(steps);
     }
 
     // where each leg ENDS (this alliance), with the heading the robot has there

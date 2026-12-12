@@ -47,6 +47,8 @@ public class AutoShots {
     public static double FLOWER_RAMP_MOVE_SEC = 0.5;  // after turning to face the flower: wait for the ramp to fold down, then drive in
     public static double FLOWER_IN_SPEED = 0.2;       // drive INTO the flower at this fraction of full speed (very slow)
     public static double FLOWER_SIT_SEC = 3.0;        // sit in the flower collecting
+    public static double FLOWER_WIGGLE_DEG = 5;       // while sitting: turn this far left / right of straight (0 = sit still)
+    public static double FLOWER_WIGGLE_SEC = 0.4;     // time for each swing
     public static double FLOWER_BACK_SPEED = 0.3;     // back out of the flower slowly
                                                       // corner shot = RIGHT BUMPER preset (CLOSE_PRESET_ROW)
                                                       // corner shot = gamepad 2 dpad RIGHT (back side of RIGHT BUMPER)
